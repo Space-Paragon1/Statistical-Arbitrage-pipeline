@@ -29,6 +29,7 @@ dependencies = [
   "scipy>=1.10",
   "statsmodels>=0.14",
   "yfinance>=0.2.40",
+  "lxml>=4.9",  # pandas.read_html, for the point-in-time S&P 500 universe
 ]
 
 [project.optional-dependencies]

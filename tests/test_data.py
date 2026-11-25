@@ -55,3 +55,47 @@ def test_yfinance_loader_caches_and_validates(tmp_path, monkeypatch):
     )
     with pytest.raises(RuntimeError, match="no data"):
         load_yfinance_prices(["Z"], "2020-01-01", "2020-01-10", cache_dir=None)
+
+
+def test_panel_loader_adjusts_opens_retries_and_reports_missing(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    import numpy as np
+
+    from sarb.data.ingest import load_yfinance_panel
+
+    dates = pd.bdate_range("2020-01-01", periods=6)
+    calls: list[list[str]] = []
+    flaky = {"B": 1}  # B fails on the first attempt only; DEAD never has data
+
+    def fake_download(tickers, **kw):
+        calls.append(list(tickers))
+        fields = ["Adj Close", "Close", "Open", "Volume"]
+        cols = pd.MultiIndex.from_product([fields, tickers])
+        df = pd.DataFrame(np.nan, index=dates, columns=cols)
+        for t in tickers:
+            if t == "DEAD" or flaky.get(t, 0) > 0:
+                flaky[t] = flaky.get(t, 0) - 1
+                continue
+            df[("Close", t)] = 100.0
+            df[("Adj Close", t)] = 50.0  # adjustment factor 0.5
+            df[("Open", t)] = 102.0
+            df[("Volume", t)] = 1000.0
+        return df
+
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(download=fake_download))
+    panel = load_yfinance_panel(
+        ["A", "B", "DEAD"], "2020-01-01", "2020-01-10", cache_dir=tmp_path, retry_pause=0.0
+    )
+    assert list(panel.close.columns) == ["A", "B"]
+    assert panel.missing == ("DEAD",)
+    assert calls[0] == ["A", "B", "DEAD"] and set(calls[1]) <= {"B", "DEAD"}
+    np.testing.assert_allclose(panel.open.to_numpy(), 51.0)  # open on the adjusted basis
+    np.testing.assert_allclose(panel.dollar_volume.to_numpy(), 100_000.0)  # unadjusted
+    assert (panel.returns().iloc[1:] == 0).all().all()
+
+    n = len(calls)
+    again = load_yfinance_panel(["DEAD", "B", "A"], "2020-01-01", "2020-01-10", cache_dir=tmp_path)
+    assert len(calls) == n, "second call should hit the cache"
+    pd.testing.assert_frame_equal(panel.close, again.close, check_freq=False)
