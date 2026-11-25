@@ -300,7 +300,8 @@ def plot_cost_curve(
             fontsize=9,
             color="#52514e",
         )
-    ax.set_xlim(x.min(), x.max() * 1.22)
+    ax.set_xlim(x.min(), x.max() * 1.42)  # room for the end labels
+    ax.set_xticks([t for t in ax.get_xticks() if x.min() <= t <= x.max()])
     _style(ax, title, "Annualised net Sharpe")
     ax.set_xlabel("One-way trading cost (bps)")
     _end_labels(ax, float(x.max()), {c: float(curve[c].iloc[-1]) for c in curve.columns}, colors)
@@ -356,7 +357,9 @@ def plot_scaled_cumulative(
     ax.set_xlim(right=last + (last - first) * 0.2)
     import matplotlib.dates as mdates
 
-    ax.set_xticks([t for t in ax.get_xticks() if t <= mdates.date2num(last)])
+    # set_xticks widens the view to include every tick, so keep only visible ones
+    left = ax.get_xlim()[0]
+    ax.set_xticks([t for t in ax.get_xticks() if left <= t <= mdates.date2num(last)])
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
     _end_labels(ax, last, ends, colors)
     ax.legend(frameon=False, loc="upper left", fontsize=9)

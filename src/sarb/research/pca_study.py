@@ -52,8 +52,8 @@ VARIANTS: dict[str, PCAConfig] = {
 VARIANT_LABELS = {
     HEADLINE: "15 factors (paper)",
     "paper_var55": "55% of variance (paper)",
-    "k15_entry_hedge": "15 factors, hedge fixed at entry",
-    "var55_entry_hedge": "55% of variance, hedge fixed at entry",
+    "k15_entry_hedge": "15 factors, fixed hedge",
+    "var55_entry_hedge": "55% of variance, fixed hedge",
 }
 DEFAULT_COST_GRID = (0.0, 0.5, 1.0, 2.0, 3.0, 5.0, 7.5, 10.0)
 

@@ -509,7 +509,8 @@ def cmd_pca(args: argparse.Namespace) -> int:
         span = f"{study.start.year}-{study.end.year}"
         save_figure(
             plot_cost_curve(
-                curve, f"PCA stat-arb, S&P 500 {span}: net Sharpe vs cost (next-open fills)"
+                curve.rename(columns=VARIANT_LABELS),
+                f"PCA stat-arb, S&P 500 {span}: net Sharpe vs cost (next-open fills)",
             ),
             out / f"{tag}_cost_curve.png",
         )
