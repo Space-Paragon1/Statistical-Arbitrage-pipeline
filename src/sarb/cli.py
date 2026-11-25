@@ -1,4 +1,4 @@
-"""Command-line interface: ``sarb {backtest,scan,portfolio,sweep,paper}``.
+"""Command-line interface: ``sarb {backtest,scan,portfolio,sweep,paper,pca}``.
 
 Every command accepts ``--prices-csv`` (a wide Date x ticker CSV) so results can be
 reproduced offline from a frozen dataset instead of a live Yahoo download.
@@ -395,6 +395,153 @@ def cmd_paper(args: argparse.Namespace) -> int:
     return 0
 
 
+# --------------------------------------------------------------------------- pca
+PANEL_FILES = ("close", "open", "dollar_volume", "membership")
+
+
+def _load_pca_data(args: argparse.Namespace):
+    from sarb.data.ingest import PricePanel
+    from sarb.research.pca_study import assemble_data, build_sp500_data
+
+    if args.panel_dir:
+        d = Path(args.panel_dir)
+        frames = {
+            f: pd.read_csv(d / f"{f}.csv.gz", index_col=0, parse_dates=True) for f in PANEL_FILES
+        }
+        panel = PricePanel(frames["close"], frames["open"], frames["dollar_volume"])
+        return assemble_data(panel, frames["membership"].astype(bool), args.min_dollar_volume)
+    data = build_sp500_data(args.data_start, args.end, args.min_dollar_volume)
+    if args.save_panel:
+        from sarb.data.universe import sp500_membership
+
+        d = Path(args.save_panel)
+        d.mkdir(parents=True, exist_ok=True)
+        full = sp500_membership(pd.DatetimeIndex(data.panel.close.index))
+        for name, frame in [
+            ("close", data.panel.close),
+            ("open", data.panel.open),
+            ("dollar_volume", data.panel.dollar_volume),
+            ("membership", full.astype(int)),
+        ]:
+            frame.to_csv(d / f"{name}.csv.gz", float_format="%.10g")
+        print(f"Frozen dataset written to {d}/ (reproduce with --panel-dir {d})")
+    return data
+
+
+def cmd_pca(args: argparse.Namespace) -> int:
+    from sarb.research.pca_study import HEADLINE, VARIANT_LABELS, VARIANTS, run_pca_study
+
+    data = _load_pca_data(args)
+    variants = {k: VARIANTS[k] for k in args.variants}
+    print(f"Running {len(variants)} variant(s), {args.start} .. {args.end}:")
+    study = run_pca_study(
+        data,
+        args.start,
+        args.end,
+        variants,
+        cost_bps=args.cost_bps,
+        short_borrow_cost_bps=args.borrow_bps,
+        headline=HEADLINE,
+        progress=True,
+    )
+    cov = study.coverage
+    elig = study.variants[study.headline].n_eligible
+    print(f"\n=== Universe ({study.start.date()} .. {study.end.date()}) ===")
+    print(
+        f"Reconstructed S&P 500 members per day: {cov['members'].mean():.0f}; with Yahoo history: "
+        f"{cov['with_data'].mean():.0f} ({cov['missing_frac'].iloc[0]:.0%} missing at the start, "
+        f"{cov['missing_frac'].iloc[-1]:.0%} at the end); tradable after screens: {elig.mean():.0f}"
+    )
+
+    summ = study.summary()
+    print(f"\n=== All variants, one-way cost {args.cost_bps:g} bps ===")
+    print(
+        summ.to_string(
+            formatters={
+                "gross_sharpe": "{:.2f}".format,
+                "net_sharpe": "{:.2f}".format,
+                "break_even_bps": "{:.1f}".format,
+                "ann_turnover": "{:.0f}x".format,
+                "avg_gross_exposure": "{:.2f}".format,
+                "avg_positions": "{:.0f}".format,
+            }
+        )
+    )
+    inf = study.inference()
+    acct = study.cost_accounting()
+    print(f"\n=== Headline: {study.headline} (paper's parameters), next-open fills ===")
+    print(
+        f"Net Sharpe {inf['net_sharpe']:.2f}  95% CI [{inf['ci_low']:.2f}, {inf['ci_high']:.2f}]  "
+        f"PSR {inf['psr']:.2f}  ann. return {inf['ann_return']:.2%}  vol {inf['ann_vol']:.2%}  "
+        f"max DD {inf['max_drawdown']:.1%}"
+    )
+    print(
+        f"Same-close fills - gross {acct['gross']:.2f}, with the paper's cost accounting "
+        f"{acct['paper_style_costs']:.2f}, charging every trade {acct['full_costs']:.2f}"
+    )
+    best, best_sr, dsr = study.best_variant()
+    print(
+        f"Best of {len(variants)} variants (next open): {best}, net Sharpe {best_sr:.2f}, "
+        f"deflated Sharpe {dsr:.2f}"
+    )
+    curve = study.cost_curve()
+    print("\n=== Net Sharpe vs one-way cost (next-open fills) ===")
+    print(curve.to_string(float_format=lambda v: f"{v:.2f}"))
+    yearly = study.yearly()
+    print(f"\n=== {study.headline} by year (next-open fills) ===")
+    print(
+        yearly.to_string(
+            formatters={"net_return": "{:.2%}".format}, float_format=lambda v: f"{v:.2f}"
+        )
+    )
+
+    if args.out:
+        from sarb.viz.charts import (
+            plot_cost_curve,
+            plot_scaled_cumulative,
+            plot_universe_coverage,
+            plot_yearly_sharpe,
+            save_figure,
+        )
+
+        out = Path(args.out)
+        tag = args.label or f"pca_{study.start.year}_{study.end.year}"
+        span = f"{study.start.year}-{study.end.year}"
+        save_figure(
+            plot_cost_curve(
+                curve, f"PCA stat-arb, S&P 500 {span}: net Sharpe vs cost (next-open fills)"
+            ),
+            out / f"{tag}_cost_curve.png",
+        )
+        save_figure(
+            plot_yearly_sharpe(
+                yearly, f"{VARIANT_LABELS[study.headline]}: Sharpe by year, next-open fills"
+            ),
+            out / f"{tag}_yearly.png",
+        )
+        head = study.variants[study.headline].backtests
+        save_figure(
+            plot_scaled_cumulative(
+                {
+                    "before costs": head["next_open"]["ret_gross"],
+                    f"after {args.cost_bps:g} bps, next open": head["next_open"]["ret_net"],
+                    f"after {args.cost_bps:g} bps, same close": head["close"]["ret_net"],
+                },
+                f"{VARIANT_LABELS[study.headline]}, S&P 500 {span}: costs vs the gross signal",
+            ),
+            out / f"{tag}_cumulative.png",
+        )
+        save_figure(
+            plot_universe_coverage(study.coverage, f"Point-in-time S&P 500 universe, {span}"),
+            out / f"{tag}_coverage.png",
+        )
+        summ.to_csv(out / f"{tag}_summary.csv")
+        curve.to_csv(out / f"{tag}_cost_curve.csv")
+        yearly.to_csv(out / f"{tag}_yearly.csv")
+        print(f"\nFigures and tables written to {out}/")
+    return 0
+
+
 # --------------------------------------------------------------------------- main
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="sarb", description="Statistical arbitrage research CLI")
@@ -476,6 +623,24 @@ def build_parser() -> argparse.ArgumentParser:
     _add_data_args(pp)
     _add_signal_args(pp)
     pp.set_defaults(func=cmd_paper, start="2020-01-01")
+
+    from sarb.research.pca_study import VARIANTS
+
+    pc = sub.add_parser(
+        "pca", help="Avellaneda-Lee PCA residual strategy on a point-in-time S&P 500"
+    )
+    pc.add_argument("--start", default="2010-01-01")
+    pc.add_argument("--end", default="2025-12-31")
+    pc.add_argument("--data-start", default="1999-01-01", help="first date downloaded (warm-up)")
+    pc.add_argument("--variants", nargs="+", default=list(VARIANTS), choices=list(VARIANTS))
+    pc.add_argument("--cost-bps", type=float, default=5.0, help="one-way cost (paper: 5)")
+    pc.add_argument("--borrow-bps", type=float, default=0.0, help="annual short borrow fee")
+    pc.add_argument("--min-dollar-volume", type=float, default=5e6)
+    pc.add_argument("--panel-dir", default=None, help="frozen dataset (offline reproduction)")
+    pc.add_argument("--save-panel", default=None, help="write the downloaded dataset here")
+    pc.add_argument("--label", default=None, help="prefix for output files")
+    pc.add_argument("--out", default="reports/figures", help="output directory ('' to skip)")
+    pc.set_defaults(func=cmd_pca)
     return p
 
 

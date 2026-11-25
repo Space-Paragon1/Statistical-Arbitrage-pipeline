@@ -25,6 +25,8 @@ results:          ## regenerate the figures and numbers quoted in the README (ne
 	MPLBACKEND=Agg sarb sweep --out docs/figures
 	MPLBACKEND=Agg sarb portfolio --out docs/figures
 	sarb scan
+	MPLBACKEND=Agg sarb pca --out docs/figures
+	MPLBACKEND=Agg sarb pca --start 2000-01-01 --end 2007-12-31 --out docs/figures
 
 clean:
 	rm -rf build dist .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov src/*.egg-info
