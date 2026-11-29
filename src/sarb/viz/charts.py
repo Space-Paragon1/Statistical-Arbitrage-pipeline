@@ -310,6 +310,77 @@ def plot_cost_curve(
     return fig
 
 
+def plot_ranking(
+    values: pd.Series,
+    title: str,
+    highlight: str | None = None,
+    xlabel: str = "Annualised net Sharpe",
+) -> Figure:
+    """Horizontal bars, best at the top; ``highlight`` (e.g. the selected variant) in colour."""
+    v = values.sort_values()
+    fig = Figure(figsize=(10, 0.42 * len(v) + 1.4))
+    ax = fig.subplots()
+    colors = [SERIES[0] if k == highlight else BENCH for k in v.index]
+    ax.barh(range(len(v)), v.to_numpy(), color=colors, height=0.62)
+    ax.set_yticks(range(len(v)))
+    ax.set_yticklabels([str(k) for k in v.index], fontsize=9)
+    ax.axvline(0, color="black", linewidth=0.7)
+    for i, x in enumerate(v.to_numpy()):
+        ax.annotate(
+            f"{x:.2f}",
+            xy=(x, i),
+            xytext=(4 if x >= 0 else -4, 0),
+            textcoords="offset points",
+            ha="left" if x >= 0 else "right",
+            va="center",
+            fontsize=8,
+            color="#52514e",
+        )
+    _style(ax, title)
+    ax.set_xlabel(xlabel)
+    ax.grid(True, axis="x", alpha=0.25, linewidth=0.6)
+    ax.grid(False, axis="y")
+    lo, hi = float(min(v.min(), 0.0)), float(max(v.max(), 0.0))
+    pad = 0.15 * (hi - lo or 1.0)
+    ax.set_xlim(lo - pad, hi + pad)
+    fig.tight_layout()
+    return fig
+
+
+def plot_capacity(table: pd.DataFrame, title: str) -> Figure:
+    """Net Sharpe (y) against capital (x, log scale), one line per column."""
+    fig = Figure(figsize=(10, 4.4))
+    ax = fig.subplots()
+    x = table.index.to_numpy(dtype=float)
+    for i, c in enumerate(table.columns):
+        ax.plot(
+            x,
+            table[c].to_numpy(),
+            color=SERIES[i % len(SERIES)],
+            linewidth=2,
+            marker="o",
+            markersize=4,
+            label=str(c),
+        )
+    ax.axhline(0, color="black", linewidth=0.7)
+    ax.set_xscale("log")
+    ax.set_xticks(x)
+    ax.set_xticklabels([_money(v) for v in x])
+    ax.minorticks_off()
+    _style(ax, title, "Annualised net Sharpe")
+    ax.set_xlabel("Capital deployed")
+    ax.legend(frameon=False, fontsize=9)
+    fig.tight_layout()
+    return fig
+
+
+def _money(v: float) -> str:
+    for unit, div in (("bn", 1e9), ("m", 1e6), ("k", 1e3)):
+        if v >= div:
+            return f"${v / div:g}{unit}"
+    return f"${v:g}"
+
+
 def plot_yearly_sharpe(yearly: pd.DataFrame, title: str = "Sharpe ratio by year") -> Figure:
     """Grouped bars: gross (before costs) and net Sharpe per calendar year."""
     fig = Figure(figsize=(10, 4.2))

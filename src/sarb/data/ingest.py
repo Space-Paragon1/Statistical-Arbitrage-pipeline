@@ -87,6 +87,16 @@ class PricePanel:
     def returns(self) -> pd.DataFrame:
         return self.close.pct_change(fill_method=None)
 
+    def share_volume(self) -> pd.DataFrame:
+        """Share-volume proxy: dollar volume / adjusted close.
+
+        Proportional to true share volume up to the dividend adjustment factor,
+        which is constant between ex-dates, so ratios over short windows (as in
+        :func:`sarb.strategy.pca_residual.volume_multiplier`) are exact apart from
+        windows that span an ex-dividend date.
+        """
+        return self.dollar_volume / self.close
+
 
 def load_yfinance_panel(
     tickers: list[str],

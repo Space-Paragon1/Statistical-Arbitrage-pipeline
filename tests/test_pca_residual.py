@@ -12,6 +12,7 @@ from sarb.strategy.pca_residual import (
     liquidity_mask,
     next_positions,
     pca_residual_signals,
+    volume_multiplier,
 )
 
 SMALL = PCAConfig(corr_window=120, resid_window=40, n_factors=3, min_stocks=20)
@@ -31,15 +32,21 @@ def factor_panel(n_stocks: int = 40, n_days: int = 420, seed: int = 3) -> pd.Dat
     return pd.DataFrame(r, index=dates, columns=[f"S{i:02d}" for i in range(n_stocks)])
 
 
-def reference_scores(window: np.ndarray, cfg: PCAConfig) -> np.ndarray:
-    """Slow, stock-by-stock re-implementation of the paper's appendix."""
+def reference_scores(
+    window: np.ndarray, cfg: PCAConfig, stock_returns: np.ndarray | None = None
+) -> np.ndarray:
+    """Slow, stock-by-stock re-implementation of the paper's appendix.
+
+    ``stock_returns`` replaces the stock side of the residual regression (the
+    section 6 volume-adjusted returns); factors always come from ``window``.
+    """
     y = (window - window.mean(0)) / window.std(0, ddof=1)
     corr = np.corrcoef(y, rowvar=False)
     vals, vecs = np.linalg.eigh(corr)
     vecs = vecs[:, np.argsort(vals)[::-1]][:, : cfg.n_factors]
     q = vecs / window.std(0, ddof=1)[:, None]
-    r = window[-cfg.resid_window :]
-    f = r @ q
+    f = window[-cfg.resid_window :] @ q
+    r = window[-cfg.resid_window :] if stock_returns is None else stock_returns
     out = []
     for i in range(r.shape[1]):
         d = np.column_stack([np.ones(len(f)), f])
@@ -158,6 +165,10 @@ def test_config_validation():
         PCAConfig(s_close_long=1.5)
     with pytest.raises(ValueError):
         PCAConfig(hedge_mode="weekly")
+    with pytest.raises(ValueError):
+        PCAConfig(no_trade_band=-0.1)
+    with pytest.raises(ValueError):
+        PCAConfig(volume_window=0)
 
 
 def test_liquidity_mask_is_point_in_time():
@@ -165,3 +176,62 @@ def test_liquidity_mask_is_point_in_time():
     mask = liquidity_mask(dv, min_dollar_volume=5e6, window=20)
     assert mask["A"].iloc[30:].all()
     assert mask["B"].iloc[30:45].all() and not mask["B"].iloc[55:].any()
+
+
+# --------------------------------------------------------------------------- section 6
+def test_volume_multiplier_hand_computed():
+    v = pd.DataFrame({"A": [100.0, 100.0, 200.0, 50.0, 0.0, np.nan, 100.0, 1e-6]})
+    m = volume_multiplier(v, window=2)["A"].tolist()
+    # avg/today: 100/100, 100/100, 150/200, 125/50, zero -> 1, missing -> 1,
+    # 100/100 (the missing day is skipped), ~50/1e-6 clipped to 10
+    assert m == pytest.approx([1.0, 1.0, 0.75, 2.5, 1.0, 1.0, 1.0, 10.0])
+
+
+def test_volume_adjusted_fit_matches_reference():
+    panel = factor_panel()
+    window = panel.iloc[:120].to_numpy()
+    vol = np.random.default_rng(4).lognormal(0, 0.5, window[-40:].shape)
+    adjusted = window[-40:] * vol
+    fit = fit_day(window, list(panel.columns), SMALL, adjusted)
+    assert fit is not None
+    ref = reference_scores(window, SMALL, adjusted)
+    np.testing.assert_allclose(fit.s, ref, rtol=1e-8, atol=1e-10)
+    plain = fit_day(window, list(panel.columns), SMALL, window[-40:])
+    assert plain is not None
+    np.testing.assert_allclose(plain.s, fit_day(window, list(panel.columns), SMALL).s)
+    with pytest.raises(ValueError, match="resid_block"):
+        fit_day(window, list(panel.columns), SMALL, window[-10:])
+
+
+def test_constant_volume_gives_the_unadjusted_strategy():
+    panel = factor_panel()
+    cfg = PCAConfig(
+        corr_window=120, resid_window=40, n_factors=3, min_stocks=20, volume_adjusted=True
+    )
+    flat = pd.DataFrame(1e6, index=panel.index, columns=panel.columns)
+    a = pca_residual_signals(panel, config=cfg, start=panel.index[200], volume=flat)
+    b = pca_residual_signals(panel, config=SMALL, start=panel.index[200])
+    pd.testing.assert_frame_equal(a.weights, b.weights)
+    with pytest.raises(ValueError, match="needs volume"):
+        pca_residual_signals(panel, config=cfg)
+
+
+def test_volume_adjusted_signals_have_no_lookahead():
+    panel = factor_panel()
+    cfg = PCAConfig(
+        corr_window=120, resid_window=40, n_factors=3, min_stocks=20, volume_adjusted=True
+    )
+    vol = pd.DataFrame(
+        np.random.default_rng(8).lognormal(14, 0.4, panel.shape),
+        index=panel.index,
+        columns=panel.columns,
+    )
+    cutoff = panel.index[330]
+    base = pca_residual_signals(panel, config=cfg, start=panel.index[200], volume=vol)
+    shocked = vol.copy()
+    shocked.loc[shocked.index > cutoff] *= 50.0
+    alt = pca_residual_signals(panel, config=cfg, start=panel.index[200], volume=shocked)
+    pd.testing.assert_frame_equal(base.weights.loc[:cutoff], alt.weights.loc[:cutoff])
+    assert not base.weights.loc[cutoff:].equals(alt.weights.loc[cutoff:])
+    plain = pca_residual_signals(panel, config=SMALL, start=panel.index[200])
+    assert not base.s_score.equals(plain.s_score)
