@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.3.0: PCA statistical arbitrage on a point-in-time S&P 500
+
+An out-of-sample test of Avellaneda & Lee (2010), the standard industrial form of stat-arb, written up in [docs/research_note.md](docs/research_note.md).
+
+### Results (paper's parameters, 15 factors)
+
+| | 2000–2007 (paper's period) | 2010–2025 (out of sample) |
+|---|---:|---:|
+| Gross Sharpe, same-close fills | 1.31 | 0.80 |
+| Net Sharpe at 5 bps, next-open fills | −0.47 | −1.54, 95% CI [−2.09, −1.00] |
+| Break-even cost per side, next-open fills | 3.6 bps | 1.3 bps |
+| Best of 4 variants, deflated Sharpe | 0.17 | 0.00 |
+
+The signal survives before costs but has decayed, and at roughly 38× annual turnover no variant survives realistic costs.
+
+### New
+
+* `sarb pca`: the paper's PCA residual strategy with its published parameters (252-day correlation matrix, 15 eigenportfolios or 55% of variance, 60-day OU fit, κ > 8.4, entry ±1.25, exits −0.50 / +0.75, centred s-scores, 5 bps per side). Reports every variant under three execution assumptions, a cost-sensitivity curve, break-even cost, results by year, a block-bootstrap CI, PSR, and a deflated Sharpe over the variants tried.
+* `sarb.data.universe`: point-in-time S&P 500 membership rebuilt from a pinned Wikipedia revision (current constituents plus change log, walked backwards). Coverage of members with price data is reported per date.
+* `sarb.data.ingest.load_yfinance_panel`: chunked download of adjusted close, adjusted open and dollar volume for hundreds of tickers, with retries and a list of tickers Yahoo no longer has.
+* `sarb.backtest.engine.backtest_targets`: fills at the signal's own close (the usual academic assumption), the next open, or the next close; `break_even_cost_bps`.
+* Point-in-time liquidity screen (trailing median dollar volume ≥ $5M). Besides tradability, it removes recycled tickers whose Yahoo history belongs to a different, tiny security.
+* Charts: cost curve, Sharpe by year, volatility-scaled cumulative return, universe coverage.
+* `sarb pca --save-panel DIR` / `--panel-dir DIR` freeze and replay the exact dataset offline.
+
+### Fixed
+
+* Cached price panels are read back as floats (whole-number prices previously came back as integers).
+
 ## 0.2.0: methodology audit
 
 A line-by-line audit of v0.1 found several issues that changed results, not just code quality. Each is listed with its impact and the test that now guards it.
