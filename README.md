@@ -255,7 +255,7 @@ pre-commit install
 * **Engle-Granger asymmetry.** EG tests Y on X only. Johansen's test is symmetric and handles baskets of more than two assets.
 * **Structural breaks.** The test above caught the COVID-era false positives after the fact. A break test such as CUSUM on the spread, or a regime filter, could catch them before trading.
 
-See [CHANGELOG.md](CHANGELOG.md) for the v0.2 methodology corrections and their before/after impact, and [docs/research_note.md](docs/research_note.md) for the PCA study.
+See [CHANGELOG.md](CHANGELOG.md) for the v0.2 methodology corrections and their before/after impact, and [docs/research_note.md](docs/research_note.md) for the PCA study. The plan from here, with what is already done, is in [ROADMAP.md](ROADMAP.md).
 
 ## License
 
