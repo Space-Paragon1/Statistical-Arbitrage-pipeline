@@ -6,7 +6,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sarb.backtest.engine import backtest_pairs, backtest_weights, pair_weights
+from sarb.backtest.engine import (
+    backtest_pairs,
+    backtest_targets,
+    backtest_weights,
+    break_even_cost_bps,
+    pair_weights,
+)
 
 
 def _frame(rows, cols=("A", "B")):
@@ -80,3 +86,54 @@ def test_pair_weights_dollar_ratio_uses_prices():
     assert w["Y"].iloc[1] == pytest.approx(40 / 70)
     assert w["X"].iloc[1] == pytest.approx(-30 / 70)
     np.testing.assert_allclose(w.abs().sum(axis=1).iloc[1:], 1.0)
+
+
+# --------------------------------------------------------------------------- execution timing
+def _ohlc(n: int = 60, k: int = 3, seed: int = 5):
+    rng = np.random.default_rng(seed)
+    idx = pd.bdate_range("2020-01-01", periods=n)
+    close = pd.DataFrame(
+        100 * np.exp(np.cumsum(rng.normal(0, 0.01, (n, k)), axis=0)),
+        index=idx,
+        columns=list("ABC")[:k],
+    )
+    targets = pd.DataFrame(rng.normal(0, 0.3, (n, k)), index=idx, columns=close.columns)
+    return close, targets
+
+
+def test_next_open_equals_close_when_no_overnight_moves():
+    close, targets = _ohlc()
+    open_ = close.shift(1).fillna(close)  # open == previous close
+    a = backtest_targets(targets, close, open_, "next_open", cost_bps=3.0)
+    b = backtest_targets(targets, close, None, "close", cost_bps=3.0)
+    for col in ["ret_gross", "turnover", "ret_net"]:
+        np.testing.assert_allclose(a[col].iloc[1:], b[col].iloc[1:], atol=1e-14)
+
+
+def test_next_open_equals_next_close_when_no_intraday_moves():
+    close, targets = _ohlc()
+    a = backtest_targets(targets, close, close, "next_open", cost_bps=3.0)  # open == close
+    b = backtest_targets(targets, close, None, "next_close", cost_bps=3.0)
+    np.testing.assert_allclose(a["ret_gross"].iloc[2:], b["ret_gross"].iloc[2:], atol=1e-14)
+    # the same trade happens at the same price, booked one bar earlier
+    np.testing.assert_allclose(a["turnover"].iloc[2:-1], b["turnover"].iloc[3:], atol=1e-14)
+
+
+def test_break_even_cost_zeroes_mean_net_return():
+    close, targets = _ohlc()
+    gross = backtest_targets(targets, close, close.shift(1).fillna(close), "next_open")
+    be = break_even_cost_bps(gross)
+    net = backtest_targets(targets, close, close.shift(1).fillna(close), "next_open", cost_bps=be)
+    assert abs(net["ret_net"].mean()) < 1e-15
+
+
+def test_next_open_requires_prices_for_held_names():
+    close, targets = _ohlc()
+    open_ = close.copy()
+    open_.iloc[10, 0] = np.nan
+    with pytest.raises(ValueError):
+        backtest_targets(targets, close, open_, "next_open")
+    with pytest.raises(ValueError):
+        backtest_targets(targets, close, None, "next_open")
+    with pytest.raises(ValueError):
+        backtest_targets(targets, close, close, "vwap")

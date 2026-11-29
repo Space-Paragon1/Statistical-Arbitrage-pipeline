@@ -248,6 +248,155 @@ def plot_heatmap(
     return fig
 
 
+# Fixed categorical order (validated for colour-vision deficiency, light surface).
+# Slots 3-4 are below 3:1 contrast, so multi-series charts direct-label their lines.
+SERIES = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100")
+
+
+def _end_labels(ax, x: float, ys: dict[str, float], colors: dict[str, str]) -> None:
+    """Direct labels at the right end of lines, nudged apart so they don't collide."""
+    lo, hi = ax.get_ylim()
+    gap = 0.045 * (hi - lo)
+    placed: list[float] = []
+    for name, y in sorted(ys.items(), key=lambda kv: kv[1]):
+        yy = y if not placed else max(y, placed[-1] + gap)
+        placed.append(yy)
+        ax.annotate(
+            name,
+            xy=(x, y),
+            xytext=(8, (yy - y) / (hi - lo) * ax.bbox.height * 0.72),
+            textcoords="offset points",
+            va="center",
+            fontsize=9,
+            color="#52514e",
+        )
+        ax.plot([x], [y], "o", color=colors[name], markersize=4)
+
+
+def plot_cost_curve(
+    curve: pd.DataFrame,
+    title: str = "Net Sharpe vs trading cost",
+    mark_cost: float | None = 5.0,
+    mark_label: str = "paper's assumption",
+) -> Figure:
+    """Net Sharpe (y) against one-way cost in bps (x), one line per column."""
+    fig = Figure(figsize=(10, 4.8))
+    ax = fig.subplots()
+    colors = {c: SERIES[i % len(SERIES)] for i, c in enumerate(curve.columns)}
+    x = curve.index.to_numpy(dtype=float)
+    for c in curve.columns:
+        ax.plot(
+            x, curve[c].to_numpy(), color=colors[c], linewidth=2, label=c, marker="o", markersize=4
+        )
+    ax.axhline(0, color="black", linewidth=0.7)
+    if mark_cost is not None:
+        ax.axvline(mark_cost, color="#9a9a9a", linewidth=1, linestyle="--")
+        ax.annotate(
+            mark_label,
+            xy=(mark_cost, 1.0),
+            xycoords=("data", "axes fraction"),
+            xytext=(4, -12),
+            textcoords="offset points",
+            fontsize=9,
+            color="#52514e",
+        )
+    ax.set_xlim(x.min(), x.max() * 1.42)  # room for the end labels
+    ax.set_xticks([t for t in ax.get_xticks() if x.min() <= t <= x.max()])
+    _style(ax, title, "Annualised net Sharpe")
+    ax.set_xlabel("One-way trading cost (bps)")
+    _end_labels(ax, float(x.max()), {c: float(curve[c].iloc[-1]) for c in curve.columns}, colors)
+    ax.legend(frameon=False, loc="upper right", fontsize=9)
+    fig.tight_layout()
+    return fig
+
+
+def plot_yearly_sharpe(yearly: pd.DataFrame, title: str = "Sharpe ratio by year") -> Figure:
+    """Grouped bars: gross (before costs) and net Sharpe per calendar year."""
+    fig = Figure(figsize=(10, 4.2))
+    ax = fig.subplots()
+    years = yearly.index.to_numpy()
+    w = 0.38
+    ax.bar(years - w / 2 - 0.01, yearly["gross_sharpe"], width=w, color=BENCH, label="before costs")
+    ax.bar(
+        years + w / 2 + 0.01, yearly["net_sharpe"], width=w, color=SERIES[0], label="after costs"
+    )
+    ax.axhline(0, color="black", linewidth=0.7)
+    ax.set_xticks(years)
+    ax.set_xticklabels([str(y) for y in years], rotation=45, fontsize=8)
+    ax.legend(frameon=False, loc="lower left", fontsize=9)
+    _style(ax, title, "Annualised Sharpe")
+    fig.tight_layout()
+    return fig
+
+
+def plot_scaled_cumulative(
+    series: dict[str, pd.Series],
+    title: str,
+    target_vol: float = 0.10,
+    scale_on: str | None = None,
+) -> Figure:
+    """Cumulative return of several daily series, all levered by one common factor
+    so that ``scale_on`` (default: the first series) has ``target_vol`` ex post.
+    Leverage does not change a Sharpe ratio; it only makes small books readable."""
+    key = scale_on or next(iter(series))
+    lev = target_vol / (series[key].std() * np.sqrt(252))
+    fig = Figure(figsize=(10, 4.6))
+    ax = fig.subplots()
+    colors = {n: (BENCH if i == 0 else SERIES[(i - 1) % len(SERIES)]) for i, n in enumerate(series)}
+    ends = {}
+    for n, r in series.items():
+        cum = (lev * r.fillna(0.0)).cumsum()
+        ax.plot(
+            cum.index, cum.to_numpy(), color=colors[n], linewidth=2 if n != key else 1.6, label=n
+        )
+        ends[n] = float(cum.iloc[-1])
+    ax.axhline(0, color="black", linewidth=0.6)
+    ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
+    _style(ax, title, f"Sum of daily returns, {target_vol:.0%}-vol book")
+    first, last = next(iter(series.values())).index[[0, -1]]
+    ax.set_xlim(right=last + (last - first) * 0.2)
+    import matplotlib.dates as mdates
+
+    # set_xticks widens the view to include every tick, so keep only visible ones
+    left = ax.get_xlim()[0]
+    ax.set_xticks([t for t in ax.get_xticks() if left <= t <= mdates.date2num(last)])
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    _end_labels(ax, last, ends, colors)
+    ax.legend(frameon=False, loc="upper left", fontsize=9)
+    fig.tight_layout()
+    return fig
+
+
+def plot_universe_coverage(coverage: pd.DataFrame, title: str) -> Figure:
+    """Reconstructed index members vs members that still have free price history."""
+    yearly = coverage[["members", "with_data"]].resample("YE").mean()
+    fig = Figure(figsize=(10, 3.8))
+    ax = fig.subplots()
+    x = yearly.index.year
+    ax.fill_between(x, yearly["with_data"], yearly["members"], color=LOSS, alpha=0.18, linewidth=0)
+    ax.plot(x, yearly["members"], color=BENCH, linewidth=2, label="index members (reconstructed)")
+    ax.plot(
+        x, yearly["with_data"], color=SERIES[0], linewidth=2, label="members with Yahoo history"
+    )
+    picks = {0: "left", len(x) // 2: "center", len(x) - 1: "right"}
+    for k, ha in picks.items():
+        m, d = float(yearly["members"].iloc[k]), float(yearly["with_data"].iloc[k])
+        ax.annotate(
+            f"{1 - d / m:.0%} of members missing",
+            xy=(x[k], d),
+            xytext=(0, -16),
+            textcoords="offset points",
+            ha=ha,
+            fontsize=8,
+            color="#52514e",
+        )
+    ax.set_ylim(0, max(520, float(yearly["members"].max()) * 1.05))
+    ax.legend(frameon=False, loc="lower right", fontsize=9)
+    _style(ax, title, "Stocks (yearly average)")
+    fig.tight_layout()
+    return fig
+
+
 def _rect(x: float, y: float):
     from matplotlib.patches import Rectangle
 

@@ -6,9 +6,9 @@
 ![Lint](https://img.shields.io/badge/lint-ruff-informational)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-A pairs-trading research pipeline built around one question: **does the edge survive honest testing?**
+A statistical-arbitrage research pipeline (pairs trading and PCA residual reversion) built around one question: **does the edge survive honest testing?**
 
-Most pairs-trading backtests answer a different question: can I find a pair and parameters that looked good? This pipeline is built so that it can tell you **not** to trade. Every number below is out of sample. Each claim about rigor is enforced by a test, and the headline result is a strategy the pipeline declines to trade.
+Most stat-arb backtests answer a different question: can I find a strategy and parameters that looked good? This pipeline is built so that it can tell you **not** to trade. Every number below is out of sample. Each claim about rigor is enforced by a test, and both headline results are strategies the pipeline declines to trade.
 
 ```
 data ─▶ prefilter ─▶ Engle-Granger ─▶ BH-FDR ─▶ rank on VAL ─▶ deflate ─▶ size & allocate ─▶ asset-level engine
@@ -17,7 +17,31 @@ data ─▶ prefilter ─▶ Engle-Granger ─▶ BH-FDR ─▶ rank on VAL ─�
 
 ---
 
-## Results (2015–2024, daily, out of sample)
+## Headline study: does Avellaneda & Lee (2010) survive publication?
+
+Avellaneda & Lee's PCA strategy trades every stock against the market's main statistical factors and reports a net Sharpe of **1.44 over 1997–2007**. I re-ran it with the paper's own parameters, unchanged, on a **point-in-time S&P 500** (membership rebuilt from the index change log) over **2010–2025**, which starts after the paper's sample ends. Full write-up: **[docs/research_note.md](docs/research_note.md)**.
+
+| 15 factors (paper's headline spec), 2010–2025 | Same-close fills (paper's assumption) | Next-open fills |
+|---|---:|---:|
+| Sharpe before costs | 0.80 | 0.51 |
+| Sharpe after 5 bps per side (paper's cost) | −1.23 | **−1.54** [95% CI −2.09, −1.00] |
+| Break-even cost per side | 2.0 bps | 1.3 bps |
+| Turnover | 38× / yr | 38× / yr |
+
+The reversion signal is still there before costs, but the strategy trades about 38 times its capital a year and breaks even at 1–2 bps per side. None of the four variants survives the paper's cost assumption; the best breaks even at 2.7 bps and has a deflated Sharpe of 0.00. Charging costs the way the paper's P&L equation does (stock legs only, at entry and exit) still gives −0.24, so the result isn't an artefact of a harsher cost model.
+
+![Net Sharpe vs cost](docs/figures/pca_2010_2025_cost_curve.png)
+
+<details>
+<summary>Cumulative returns, Sharpe by year, and universe coverage</summary>
+
+![Costs vs gross signal](docs/figures/pca_2010_2025_cumulative.png)
+![Sharpe by year](docs/figures/pca_2010_2025_yearly.png)
+![Universe coverage](docs/figures/pca_2010_2025_coverage.png)
+
+</details>
+
+## Pairs trading results (2015–2024, daily, out of sample)
 
 ### 1. On a 16-ticker US universe, the pipeline declines to trade, and that is the right call
 
@@ -65,7 +89,11 @@ Every guarantee below is enforced in code **and** checked by a named test.
 
 | Guarantee | How it is enforced | Test |
 |---|---|---|
-| **No lookahead** | Hedge params at *t* are fit on `[t−T, t)`; positions are lagged one bar; portfolio sizing and allocation use TRAIN+VAL only | [`test_lookahead.py`](tests/test_lookahead.py) corrupts every price after date *T* and requires **bit-identical** output up to *T* for the pair backtest (OLS and Kalman) and the full portfolio walk-forward |
+| **No lookahead** | Hedge params at *t* are fit on `[t−T, t)`; positions are lagged one bar; portfolio sizing and allocation use TRAIN+VAL only | [`test_lookahead.py`](tests/test_lookahead.py) corrupts every price after date *T* and requires **bit-identical** output up to *T* for the pair backtest (OLS and Kalman) and the full portfolio walk-forward; `test_signals_have_no_lookahead` does the same for the PCA strategy |
+| **No survivorship by construction** | PCA universe = index members *on each date*, rebuilt from the S&P 500 change log; the share of members without free price history is reported, not hidden | `test_membership_walks_the_change_log_backwards` (leavers, joiners, re-joiners) |
+| **Faithful replication** | Avellaneda & Lee's parameters unchanged; vectorised implementation | `test_fit_day_matches_reference_implementation` (slow stock-by-stock re-implementation of the paper's appendix, to 1e-8) |
+| **Hedges really hedge** | Each position is hedged with its eigenportfolio betas, netted across stocks | `test_hedged_book_has_zero_in_sample_factor_exposure` (to 1e-12) |
+| **Execution realism** | Same-close, next-open or next-close fills; next open splits the day into overnight and intraday returns | `test_next_open_equals_close_when_no_overnight_moves`, `…_equals_next_close_when_no_intraday_moves` |
 | **Backtest = live** | One signal path (`compute_pair_signals` + `next_state`) shared by the backtest and the live runner | `test_live_signal_matches_backtest` replays history through the live code and must reproduce every backtest decision |
 | **Correct hedge units** | β from a price regression is a *share* ratio and is converted to dollar weights with prices | `test_pair_pnl_equals_spread_pnl`: engine P&L ≡ ΔSpread / gross notional, to 1e-12 |
 | **Valid cointegration p-values** | Engle-Granger test with MacKinnon critical values, not plain ADF on fitted residuals | `test_engle_granger_rejects_independent_random_walks` (≈5% size), `…_more_conservative_than_naive_adf` |
@@ -76,7 +104,7 @@ Every guarantee below is enforced in code **and** checked by a named test.
 | **Real shrinkage** | Exact Ledoit-Wolf (2004) estimator, no sklearn dependency | `test_ledoit_wolf_matches_sklearn` (to 1e-10) |
 | **Risk controls that work** | Drawdown breaker on *current* drawdown with re-arming; daily gross-exposure cap | `test_drawdown_breaker_rearms`, `test_gross_exposure_cap` |
 
-113 tests, 93% branch coverage, about 15 s. CI runs ruff, mypy and pytest on Python 3.10–3.13.
+140 tests, 92% branch coverage, about 25 s. CI runs ruff, mypy and pytest on Python 3.10–3.13.
 
 ---
 
@@ -112,6 +140,15 @@ close t-1                     close t                       close t+1
 * Per-pair caps, a **daily gross-exposure cap**, and a **drawdown breaker** that flattens for one quarter, then re-arms from a fresh high-water mark.
 * Pair books are summed into a dated **asset-level weight matrix** and simulated once, so costs reflect real trades, including netting when two pairs share a ticker.
 
+### PCA residual strategy (`sarb pca`)
+
+Avellaneda & Lee (2010), with the paper's parameters. Each day, for the stocks that are index members, liquid (trailing median dollar volume ≥ $5M) and have a full year of returns:
+
+1. take the correlation matrix of the last 252 daily returns; its top 15 eigenvectors (or as many as explain 55% of variance), divided by each stock's volatility, are the eigenportfolios;
+2. regress each stock's last 60 returns on the eigenportfolio returns and fit an AR(1) to the cumulative residual, giving mean-reversion speed `κ` and an s-score (distance from equilibrium in standard deviations, means centred across stocks);
+3. trade only stocks with `κ > 252/30`: open at |s| > 1.25, close longs at s > −0.50 and shorts at s < 0.75, and close any trade whose stock fails the `κ` test;
+4. hold $1 of the stock against −β dollars of each eigenportfolio, with all hedges netted into one weight vector.
+
 ### Cost model
 
 `cost = turnover × (fee_bps + slippage_bps)`, where turnover is `Σ|wₜ − w̃ₜ₋₁|` and `w̃` is yesterday's weights after drifting with yesterday's returns. Holding shares costs nothing; only real trades do. Short borrow is charged daily on short notional (`--borrow-bps`, annualized).
@@ -129,10 +166,12 @@ sarb scan                         # FDR-controlled universe scan, evaluated on a
 sarb portfolio                    # quarterly walk-forward portfolio: equal / vol-target / risk-managed
 sarb sweep                        # parameter grid with a deflated-Sharpe haircut
 sarb paper                        # replay history through the live runner and paper broker
+sarb pca                          # Avellaneda-Lee on a point-in-time S&P 500, 2010-2025 (~5 min)
+sarb pca --start 2000-01-01 --end 2007-12-31   # the paper's own period, as a sanity check
 sarb <command> --help             # every option
 ```
 
-Every command accepts `--prices-csv path.csv` (wide Date × ticker) for fully offline, frozen-data reproduction. The old `scripts/*.py` entry points still work as thin wrappers around the CLI.
+Every pairs command accepts `--prices-csv path.csv` (wide Date × ticker) for fully offline, frozen-data reproduction; `sarb pca --save-panel DIR` freezes its dataset and `--panel-dir DIR` replays it. The old `scripts/*.py` entry points still work as thin wrappers around the CLI.
 
 The library is importable directly:
 
@@ -164,18 +203,23 @@ performance_summary(bt.loc["2022":])
 src/sarb/
 ├── cli.py                    # `sarb` command-line entry point
 ├── config.py                 # defaults and the research universe
-├── data/ingest.py            # Yahoo Finance / CSV loaders with on-disk cache
+├── data/
+│   ├── ingest.py             # Yahoo Finance / CSV loaders; chunked OHLC panel with retries
+│   └── universe.py           # point-in-time S&P 500 membership from the index change log
 ├── features/
 │   ├── spread.py             # rolling OLS hedge, O(n) time-varying z-score, shared signal path
 │   └── kalman.py             # online Kalman hedge ratio (prior/posterior timing documented)
-├── strategy/pairs.py         # entry/exit/stop/time-stop state machine (shared with live)
+├── strategy/
+│   ├── pairs.py              # entry/exit/stop/time-stop state machine (shared with live)
+│   └── pca_residual.py       # Avellaneda-Lee eigenportfolios, OU s-scores, netted hedges
 ├── backtest/
-│   ├── engine.py             # asset-level weight engine; pair → dollar-weight conversion
+│   ├── engine.py             # asset-level weight engine; same-close / next-open / next-close fills
 │   └── walkforward.py        # daily-refit single-pair walk-forward backtest
 ├── research/
 │   ├── select_pairs.py       # prefilter → Engle-Granger → BH-FDR → rank → DSR
 │   ├── walkforward_portfolio.py  # quarterly multi-pair walk-forward portfolio
 │   ├── sweep.py              # parameter grid + deflated Sharpe of the best cell
+│   ├── pca_study.py          # the Avellaneda-Lee out-of-sample study behind `sarb pca`
 │   └── ml_select.py          # OPTICS/DBSCAN prefilter on correlation distance
 ├── stats/
 │   ├── cointegration.py      # Engle-Granger (MacKinnon), ADF, OU half-life
@@ -189,7 +233,7 @@ src/sarb/
 ├── live/                     # broker interface, paper broker, live runner (state carried, netted orders)
 └── viz/                      # tearsheet, spread/z-score, heatmap (object-oriented matplotlib)
 
-tests/                        # 113 tests, all synthetic data, no network
+tests/                        # 140 tests, all synthetic data, no network
 notebooks/01_eda_pairs.ipynb  # guided walkthrough, including why naive ADF over-rejects
 scripts/make_readme_figures.py
 ```
@@ -205,13 +249,13 @@ pre-commit install
 
 ## Limitations and next steps
 
-* **Survivorship bias.** The universe is today's familiar large caps and ETFs. A point-in-time constituent list (for example historical S&P 500 membership) would remove it.
+* **Survivorship bias.** The pairs universe is today's familiar large caps and ETFs. The PCA study uses point-in-time index membership, but Yahoo drops delisted companies, so 33% of 2010's members (3% of 2025's) have no price history and can't be traded. That most likely flatters the strategy; CRSP-style data would close the gap.
 * **Small universe.** 16 tickers give 120 pairs. Sector- or industry-matched candidates over a broad universe is the natural next step, with FDR control doing more work as the number of tests grows.
-* **Execution.** Fills happen at the signal close (a market-on-close assumption) with linear costs; there's no market-impact model and no borrow-availability constraint.
+* **Execution.** Pairs fills happen at the signal close (a market-on-close assumption); the PCA study also reports next-open and next-close fills. Costs are linear in turnover: there's no market-impact model and no borrow-availability constraint.
 * **Engle-Granger asymmetry.** EG tests Y on X only. Johansen's test is symmetric and handles baskets of more than two assets.
 * **Structural breaks.** The test above caught the COVID-era false positives after the fact. A break test such as CUSUM on the spread, or a regime filter, could catch them before trading.
 
-See [CHANGELOG.md](CHANGELOG.md) for the v0.2 methodology corrections and their before/after impact.
+See [CHANGELOG.md](CHANGELOG.md) for the v0.2 methodology corrections and their before/after impact, and [docs/research_note.md](docs/research_note.md) for the PCA study.
 
 ## License
 

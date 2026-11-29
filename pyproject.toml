@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stat-arb-research-pipeline"
-version = "0.2.0"
-description = "Research-grade statistical arbitrage (pairs trading) pipeline with walk-forward validation"
+version = "0.3.0"
+description = "Research-grade statistical arbitrage pipeline (pairs trading and PCA residuals) with walk-forward validation"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
@@ -29,6 +29,7 @@ dependencies = [
   "scipy>=1.10",
   "statsmodels>=0.14",
   "yfinance>=0.2.40",
+  "lxml>=4.9",  # pandas.read_html, for the point-in-time S&P 500 universe
 ]
 
 [project.optional-dependencies]
