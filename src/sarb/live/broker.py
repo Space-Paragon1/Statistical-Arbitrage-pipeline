@@ -12,6 +12,8 @@ class Order:
     order_type: str = "market"
     limit_price: float | None = None
     timestamp: datetime | None = None
+    time_in_force: str = "day"  # "opg" = market-on-open (the opening auction)
+    client_order_id: str | None = None  # makes resubmission idempotent at the broker
 
 
 @dataclass(frozen=True)

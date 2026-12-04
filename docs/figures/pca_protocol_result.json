@@ -1,0 +1,34 @@
+{
+  "selected": "var55_entry_volume_band05",
+  "rescued": false,
+  "holdout": {
+    "net_sharpe": 0.33816024132889555,
+    "ci_low": -0.5114211839285581,
+    "ci_high": 1.0305246614988082,
+    "psr": 0.8399413098801812,
+    "dsr": 0.12460579198978078,
+    "n_trials": 10.0,
+    "gross_sharpe": 0.8583567107094777
+  },
+  "design_net_sharpe": {
+    "paper_k15": -1.9594971874518419,
+    "paper_var55": -1.6243471448612645,
+    "k15_entry_hedge": -1.73957213461507,
+    "var55_entry_hedge": -1.445334181027243,
+    "var55_volume": -1.406087793252535,
+    "var55_entry_volume": -1.3330153423975704,
+    "var55_entry_band05": -0.8579686419515246,
+    "var55_entry_band10": -0.773705595864274,
+    "var55_entry_volume_band05": -0.479373628516728,
+    "k15_entry_band05": -1.1314122818975325
+  },
+  "design": [
+    "2010-01-01",
+    "2017-12-31"
+  ],
+  "holdout_period": [
+    "2018-01-01",
+    "2025-12-31"
+  ],
+  "data_fingerprint": "1cbd48d5a1e90198"
+}

@@ -38,18 +38,19 @@ Legend: `[x]` done · `[ ]` to do · `[~]` done in the repo, but finishing it ne
 - [x] **2.6** Merged to `main` (PR #2).
 - [x] **2.7** Submission page updated with the PCA study.
 
-## Phase 3 — Can the signal survive costs? (v0.4)
+## Phase 3 — Can the signal survive costs? (v0.4) ✅
 
 The v0.3 result is "signal yes, profit no: it breaks even at 1–3 bps". Phase 3 tests the three things that could change that, under a protocol fixed before any new result is seen.
 
-- [ ] **3.1 Research protocol.** `docs/research_protocol.md`, committed before any Phase 3 result is run: a design period (2010–2017) and a holdout (2018–2025); a fixed list of candidates; one selection rule (design-period net Sharpe, next-open fills, 5 bps); the holdout run once; a deflated Sharpe that counts every trial, including v0.3's four.
-- [ ] **3.2 Trial registry.** Every study run appends its variants to `docs/trials.csv` (variant, config hash, period, metrics), so the trial count behind each deflated Sharpe can be audited.
-- [ ] **3.3 Realistic cost model.** Cost per trade = fixed bps + square-root market impact (`coef · σ · √(trade / ADV)`) at a stated capital level, with σ and ADV known before the trade, plus an annual borrow fee on shorts. The linear model stays a special case. Tests: zero impact reproduces the linear engine exactly; doubling the trade size scales impact per dollar by √2.
-- [ ] **3.4 Volume-adjusted signal.** The paper's §6 "trading time" s-scores (returns scaled by trailing volume over today's volume), tested against a direct computation.
-- [ ] **3.5 Turnover control.** A no-trade band in the execution layer: positions are traded to target only when they are further than the band from it; exits are always executed. The hold decision uses only information available at decision time. Tests: a zero band reproduces the plain backtest exactly, and the decision is lookahead-free.
-- [ ] **3.6 Survivorship-free data adapter.** Load a WRDS CRSP daily export (including delisting returns) and CRSP S&P 500 membership into the same panel and membership objects the study uses; the engine can liquidate a holding whose prices stop. Tested on synthetic CRSP-format files.
+- [x] **3.1 Research protocol.** `docs/research_protocol.md`, committed before any Phase 3 result is run: a design period (2010–2017) and a holdout (2018–2025); a fixed list of candidates; one selection rule (design-period net Sharpe, next-open fills, 5 bps); the holdout run once; a deflated Sharpe that counts every trial, including v0.3's four.
+- [x] **3.2 Trial registry.** Every study run appends its variants to `docs/trials.csv` (variant, config hash, period, metrics), so the trial count behind each deflated Sharpe can be audited.
+- [x] **3.3 Realistic cost model.** Cost per trade = fixed bps + square-root market impact (`coef · σ · √(trade / ADV)`) at a stated capital level, with σ and ADV known before the trade, plus an annual borrow fee on shorts. The linear model stays a special case. Tests: zero impact reproduces the linear engine exactly; doubling the trade size scales impact per dollar by √2.
+- [x] **3.4 Volume-adjusted signal.** The paper's §6 "trading time" s-scores (returns scaled by trailing volume over today's volume), tested against a direct computation.
+- [x] **3.5 Turnover control.** A no-trade band in the execution layer: positions are traded to target only when they are further than the band from it; exits are always executed. The hold decision uses only information available at decision time. Tests: a zero band reproduces the plain backtest exactly, and the decision is lookahead-free.
+- [~] **3.6 Survivorship-free data adapter.** Load a WRDS CRSP daily export (including delisting returns) and CRSP S&P 500 membership into the same panel and membership objects the study uses; the engine can liquidate a holding whose prices stop. Tested on synthetic CRSP-format files.
   `[~]` Running the study on CRSP needs WRDS access.
-- [ ] **3.7 Run the protocol and report.** Design-period ranking, one holdout run, capacity curve (net Sharpe against capital under the impact model), a new section in the research note, CHANGELOG 0.4.0.
+- [x] **3.7 Run the protocol and report.** Design-period ranking, one holdout run, capacity curve (net Sharpe against capital under the impact model), a new section in the research note, CHANGELOG 0.4.0.
+  Result: **not rescued.** The selected candidate (55% of variance, fixed hedge, volume-adjusted, band 0.5) has a holdout net Sharpe of +0.34 (95% CI −0.51 to 1.03) and a deflated Sharpe of 0.12. Its break-even rose from 1.3 to 8.2 bps. See the [research note](docs/research_note.md#can-it-be-rescued-a-pre-registered-test-v04).
 
 ## Phase 4 — From research to paper execution (v0.5)
 

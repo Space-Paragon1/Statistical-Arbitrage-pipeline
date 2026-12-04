@@ -403,6 +403,14 @@ def _load_pca_data(args: argparse.Namespace):
     from sarb.data.ingest import PricePanel
     from sarb.research.pca_study import assemble_data, build_sp500_data
 
+    if getattr(args, "crsp_daily", None):
+        from sarb.research.pca_study import crsp_study_data
+
+        if not args.crsp_sp500:
+            raise SystemExit("--crsp-daily needs --crsp-sp500 (S&P 500 membership spells)")
+        return crsp_study_data(
+            args.crsp_daily, args.crsp_sp500, args.min_dollar_volume, args.data_start, args.end
+        )
     if args.panel_dir:
         d = Path(args.panel_dir)
         frames = {
@@ -429,10 +437,10 @@ def _load_pca_data(args: argparse.Namespace):
 
 
 def cmd_pca(args: argparse.Namespace) -> int:
-    from sarb.research.pca_study import HEADLINE, VARIANT_LABELS, VARIANTS, run_pca_study
+    from sarb.research.pca_study import ALL_VARIANTS, HEADLINE, VARIANT_LABELS, run_pca_study
 
     data = _load_pca_data(args)
-    variants = {k: VARIANTS[k] for k in args.variants}
+    variants = {k: ALL_VARIANTS[k] for k in args.variants}
     print(f"Running {len(variants)} variant(s), {args.start} .. {args.end}:")
     study = run_pca_study(
         data,
@@ -444,6 +452,11 @@ def cmd_pca(args: argparse.Namespace) -> int:
         headline=HEADLINE,
         progress=True,
     )
+    if args.registry:
+        from sarb.research.registry import panel_fingerprint, record_trials
+
+        record_trials(args.registry, "pca", study, fingerprint=panel_fingerprint(data.panel))
+        print(f"Trials appended to {args.registry}")
     cov = study.coverage
     elig = study.variants[study.headline].n_eligible
     print(f"\n=== Universe ({study.start.date()} .. {study.end.date()}) ===")
@@ -543,7 +556,132 @@ def cmd_pca(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pca_protocol(args: argparse.Namespace) -> int:
+    import json
+
+    from sarb.research.pca_protocol import EXECUTION, run_protocol
+    from sarb.research.pca_study import VARIANT_LABELS
+
+    data = _load_pca_data(args)
+    design = (args.design_start, args.design_end)
+    holdout = (args.holdout_start, args.holdout_end)
+    res = run_protocol(
+        data,
+        registry=args.registry or None,
+        design=design,
+        holdout=holdout,
+        n_boot=args.n_boot,
+        progress=True,
+    )
+    fmt2 = "{:.2f}".format
+    print(f"\n=== Design period {design[0]} .. {design[1]}: net Sharpe, next open, 5 bps ===")
+    summ = res.design.summary().reset_index(level="execution", drop=True)  # one execution
+    print(
+        summ.to_string(
+            formatters={
+                "gross_sharpe": fmt2,
+                "net_sharpe": fmt2,
+                "break_even_bps": "{:.1f}".format,
+                "ann_turnover": "{:.0f}x".format,
+                "avg_gross_exposure": fmt2,
+                "avg_positions": "{:.0f}".format,
+            }
+        )
+    )
+    print(f"\nSelected by the protocol's rule: {res.selected}")
+    print(f"\n=== Holdout {holdout[0]} .. {holdout[1]} (run once) ===")
+    st = res.holdout_stats
+    print(
+        f"Gross Sharpe {st['gross_sharpe']:.2f}, net Sharpe {st['net_sharpe']:.2f} "
+        f"[95% CI {st['ci_low']:.2f}, {st['ci_high']:.2f}], PSR {st['psr']:.2f}, "
+        f"deflated Sharpe {st['dsr']:.2f} ({int(st['n_trials'])} trials)"
+    )
+    print(res.verdict())
+    print("\n=== Post-hoc: every candidate on the holdout (not used for selection) ===")
+    print(res.posthoc.to_string(float_format=lambda v: f"{v:.2f}"))
+    print("\n=== Capacity: net Sharpe of the selected candidate, realistic costs ===")
+    print("(1 bp fixed + square-root impact, coefficient 1.0, + 50 bps/yr borrow)")
+    print(res.capacity.to_string(float_format=lambda v: f"{v:.2f}"))
+    print(f"\nData fingerprint: {res.fingerprint}")
+    if args.registry:
+        print(f"Trials appended to {args.registry}")
+
+    if args.out:
+        from sarb.viz.charts import (
+            plot_capacity,
+            plot_cost_curve,
+            plot_ranking,
+            plot_yearly_sharpe,
+            save_figure,
+        )
+
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+        tag = args.label
+        label = VARIANT_LABELS.get(res.selected, res.selected)
+        save_figure(
+            plot_ranking(
+                res.design_sharpes.rename(index=VARIANT_LABELS),
+                f"Design period {design[0][:4]}-{design[1][:4]}: net Sharpe at 5 bps, next open",
+                highlight=label,
+            ),
+            out / f"{tag}_design_ranking.png",
+        )
+        save_figure(
+            plot_cost_curve(
+                res.design.cost_curve(EXECUTION).rename(columns=VARIANT_LABELS),
+                f"Design period {design[0][:4]}-{design[1][:4]}: net Sharpe vs cost",
+            ),
+            out / f"{tag}_design_cost_curve.png",
+        )
+        save_figure(
+            plot_yearly_sharpe(
+                res.holdout.yearly(res.selected, EXECUTION),
+                f"Holdout: {label}, Sharpe by year (next open, 5 bps)",
+            ),
+            out / f"{tag}_holdout_yearly.png",
+        )
+        save_figure(
+            plot_capacity(
+                res.capacity,
+                f"{label}: net Sharpe vs capital (impact + 1 bp + borrow)",
+            ),
+            out / f"{tag}_capacity.png",
+        )
+        summ.to_csv(out / f"{tag}_design.csv")
+        res.posthoc.to_csv(out / f"{tag}_posthoc.csv")
+        res.capacity.to_csv(out / f"{tag}_capacity.csv")
+        (out / f"{tag}_result.json").write_text(
+            json.dumps(
+                {
+                    "selected": res.selected,
+                    "rescued": res.rescued,
+                    "holdout": res.holdout_stats,
+                    "design_net_sharpe": res.design_sharpes.to_dict(),
+                    "design": list(design),
+                    "holdout_period": list(holdout),
+                    "data_fingerprint": res.fingerprint,
+                },
+                indent=2,
+            )
+            + "\n"
+        )
+        print(f"\nFigures and tables written to {out}/")
+    return 0
+
+
 # --------------------------------------------------------------------------- main
+def _add_pca_data_args(p: argparse.ArgumentParser) -> None:
+    g = p.add_argument_group("data")
+    g.add_argument("--data-start", default="1999-01-01", help="first date loaded (warm-up)")
+    g.add_argument("--end", default="2025-12-31", help="last date loaded")
+    g.add_argument("--min-dollar-volume", type=float, default=5e6)
+    g.add_argument("--panel-dir", default=None, help="frozen dataset (offline reproduction)")
+    g.add_argument("--save-panel", default=None, help="write the downloaded dataset here")
+    g.add_argument("--crsp-daily", default=None, help="WRDS CRSP daily stock file (CSV)")
+    g.add_argument("--crsp-sp500", default=None, help="WRDS CRSP S&P 500 constituents (CSV)")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="sarb", description="Statistical arbitrage research CLI")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -625,23 +763,36 @@ def build_parser() -> argparse.ArgumentParser:
     _add_signal_args(pp)
     pp.set_defaults(func=cmd_paper, start="2020-01-01")
 
-    from sarb.research.pca_study import VARIANTS
+    from sarb.research import pca_protocol as proto
+    from sarb.research.pca_study import ALL_VARIANTS, VARIANTS
 
     pc = sub.add_parser(
         "pca", help="Avellaneda-Lee PCA residual strategy on a point-in-time S&P 500"
     )
     pc.add_argument("--start", default="2010-01-01")
-    pc.add_argument("--end", default="2025-12-31")
-    pc.add_argument("--data-start", default="1999-01-01", help="first date downloaded (warm-up)")
-    pc.add_argument("--variants", nargs="+", default=list(VARIANTS), choices=list(VARIANTS))
+    _add_pca_data_args(pc)
+    pc.add_argument("--variants", nargs="+", default=list(VARIANTS), choices=list(ALL_VARIANTS))
     pc.add_argument("--cost-bps", type=float, default=5.0, help="one-way cost (paper: 5)")
     pc.add_argument("--borrow-bps", type=float, default=0.0, help="annual short borrow fee")
-    pc.add_argument("--min-dollar-volume", type=float, default=5e6)
-    pc.add_argument("--panel-dir", default=None, help="frozen dataset (offline reproduction)")
-    pc.add_argument("--save-panel", default=None, help="write the downloaded dataset here")
+    pc.add_argument("--registry", default=None, help="append the variants to this trial log")
     pc.add_argument("--label", default=None, help="prefix for output files")
     pc.add_argument("--out", default="reports/figures", help="output directory ('' to skip)")
     pc.set_defaults(func=cmd_pca)
+
+    pr = sub.add_parser(
+        "pca-protocol",
+        help="the pre-registered Phase 3 study (docs/research_protocol.md)",
+    )
+    _add_pca_data_args(pr)
+    pr.add_argument("--design-start", default=proto.DESIGN[0])
+    pr.add_argument("--design-end", default=proto.DESIGN[1])
+    pr.add_argument("--holdout-start", default=proto.HOLDOUT[0])
+    pr.add_argument("--holdout-end", default=proto.HOLDOUT[1])
+    pr.add_argument("--registry", default="docs/trials.csv", help="trial log ('' to skip)")
+    pr.add_argument("--n-boot", type=int, default=2000)
+    pr.add_argument("--label", default="pca_protocol", help="prefix for output files")
+    pr.add_argument("--out", default="reports/figures", help="output directory ('' to skip)")
+    pr.set_defaults(func=cmd_pca_protocol)
     return p
 
 

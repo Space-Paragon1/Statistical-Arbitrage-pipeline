@@ -26,6 +26,16 @@ market's main statistical factors:
 Defaults are the paper's published parameters (section 4 and appendix), used
 unchanged so the out-of-sample test involves no tuning.
 
+Extensions, all off by default:
+
+* ``volume_adjusted``: the paper's section 6 "trading time" signal. Stock returns
+  in the residual regression are multiplied by (trailing average volume) /
+  (today's volume), so moves on heavy volume count for less. Eigenportfolios
+  and factor returns still use unadjusted returns.
+* ``no_trade_band``: an execution setting, in units of one stock leg
+  (``leverage / n_eligible``); the study passes it to the engine, which skips
+  rebalancing trades smaller than the band.
+
 Timing: everything in row ``t`` of the output uses returns up to and including
 close ``t``. Weights are *targets decided at close t*; the engine's
 ``backtest_targets`` decides when they execute.
@@ -58,6 +68,9 @@ class PCAConfig:
     leverage: float = 1.0  # stock-leg gross if every eligible stock held a position
     close_on_kappa_fail: bool = True
     hedge_mode: str = "daily"  # or "entry"
+    volume_adjusted: bool = False  # paper section 6 "trading time" returns
+    volume_window: int = 10
+    no_trade_band: float = 0.0  # in stock legs; applied by the execution layer
 
     def __post_init__(self) -> None:
         if self.resid_window > self.corr_window:
@@ -70,6 +83,10 @@ class PCAConfig:
             raise ValueError("n_factors must be >= 1")
         if self.hedge_mode not in ("daily", "entry"):
             raise ValueError("hedge_mode must be 'daily' or 'entry'")
+        if self.no_trade_band < 0:
+            raise ValueError("no_trade_band must be non-negative")
+        if self.volume_window < 1:
+            raise ValueError("volume_window must be >= 1")
 
 
 @dataclass(frozen=True)
@@ -114,8 +131,20 @@ def _dedupe(y: np.ndarray, threshold: float) -> np.ndarray:
     return keep
 
 
-def fit_day(window: np.ndarray, tickers: list[str], cfg: PCAConfig) -> DayFit | None:
-    """Fit factors, residuals and OU parameters on one ``corr_window x N`` return block."""
+def fit_day(
+    window: np.ndarray,
+    tickers: list[str],
+    cfg: PCAConfig,
+    resid_block: np.ndarray | None = None,
+) -> DayFit | None:
+    """Fit factors, residuals and OU parameters on one ``corr_window x N`` return block.
+
+    ``resid_block`` (``resid_window x N``, same columns) replaces the stock returns
+    in the residual regression, e.g. volume-adjusted returns; factors always come
+    from ``window``.
+    """
+    if resid_block is not None and resid_block.shape != (cfg.resid_window, window.shape[1]):
+        raise ValueError("resid_block must be resid_window x N")
     sd = window.std(axis=0, ddof=1)
     ok = sd > 0
     window, sd = window[:, ok], sd[ok]
@@ -124,6 +153,8 @@ def fit_day(window: np.ndarray, tickers: list[str], cfg: PCAConfig) -> DayFit | 
     keep = _dedupe(y, cfg.max_pair_corr)
     window, sd, y = window[:, keep], sd[keep], y[:, keep]
     tickers = [t for t, k in zip(tickers, keep) if k]
+    if resid_block is not None:
+        resid_block = resid_block[:, ok][:, keep]
     n = len(tickers)
     if n < cfg.min_stocks:
         return None
@@ -138,8 +169,8 @@ def fit_day(window: np.ndarray, tickers: list[str], cfg: PCAConfig) -> DayFit | 
         k = int(min(np.searchsorted(share, cfg.var_explained) + 1, cfg.max_factors, n - 1))
     q = vt[:k].T / sd[:, None]  # (N, k): dollars in each stock per unit of factor j
 
-    r = window[-cfg.resid_window :]
-    f = r @ q  # (L, k) factor returns
+    f = window[-cfg.resid_window :] @ q  # (L, k) factor returns
+    r = window[-cfg.resid_window :] if resid_block is None else resid_block
     design = np.column_stack([np.ones(len(f)), f])
     coef, *_ = np.linalg.lstsq(design, r, rcond=None)  # (k+1, N)
     eps = r - design @ coef
@@ -185,21 +216,45 @@ def next_positions(
     return pos
 
 
+def volume_multiplier(
+    volume: pd.DataFrame, window: int = 10, lo: float = 0.1, hi: float = 10.0
+) -> pd.DataFrame:
+    """Paper section 6: (average volume over the last ``window`` days, today included)
+    / (today's volume), clipped to ``[lo, hi]``; 1 where volume is missing or zero.
+
+    Any volume proxy proportional to share volume within the window works (e.g.
+    dollar volume / adjusted close): the scale cancels in the ratio.
+    """
+    v = volume.where(volume > 0)
+    avg = v.rolling(window, min_periods=1).mean()
+    return (avg / v).clip(lo, hi).fillna(1.0)
+
+
 def pca_residual_signals(
     returns: pd.DataFrame,
     eligible: pd.DataFrame | None = None,
     config: PCAConfig | None = None,
     start: str | pd.Timestamp | None = None,
     end: str | pd.Timestamp | None = None,
+    volume: pd.DataFrame | None = None,
 ) -> PCASignals:
     """Run the strategy day by day from ``start`` (positions start flat).
 
     ``eligible`` is a point-in-time boolean mask (index membership, liquidity, ...)
     aligned with ``returns``; a stock is also required to have a complete
     ``corr_window`` of returns. A stock that stops being eligible is closed.
+    ``volume`` (share volume or a proxy) is required when ``volume_adjusted``.
     """
     cfg = config or PCAConfig()
     rets = returns.astype(float)
+    RA: np.ndarray | None = None
+    if cfg.volume_adjusted:
+        if volume is None:
+            raise ValueError("volume_adjusted=True needs volume")
+        mult = volume_multiplier(
+            volume.reindex(index=rets.index, columns=rets.columns), cfg.volume_window
+        )
+        RA = (rets * mult).to_numpy()
     if eligible is None:
         elig = pd.DataFrame(True, index=rets.index, columns=rets.columns)
     else:
@@ -232,7 +287,10 @@ def pca_residual_signals(
         pos = np.zeros(len(cols))  # anything not refitted today is closed
         fit = None
         if len(names) >= cfg.min_stocks:
-            fit = fit_day(R[i - cfg.corr_window + 1 : i + 1, names], [cols[j] for j in names], cfg)
+            resid = None if RA is None else RA[i - cfg.resid_window + 1 : i + 1, names]
+            fit = fit_day(
+                R[i - cfg.corr_window + 1 : i + 1, names], [cols[j] for j in names], cfg, resid
+            )
         if fit is not None:
             ix = np.array([col_pos[t] for t in fit.tickers])
             can_open = fit.valid & (fit.kappa > cfg.min_kappa)

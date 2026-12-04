@@ -19,12 +19,13 @@ Design choices that keep the test honest:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from sarb.backtest.costs import ImpactModel
 from sarb.backtest.engine import EXECUTIONS, backtest_targets, break_even_cost_bps
 from sarb.data.ingest import DEFAULT_CACHE_DIR, PricePanel, load_yfinance_panel
 from sarb.data.universe import membership_coverage, sp500_membership
@@ -49,11 +50,29 @@ VARIANTS: dict[str, PCAConfig] = {
     "k15_entry_hedge": PCAConfig(hedge_mode="entry"),
     "var55_entry_hedge": PCAConfig(n_factors=None, hedge_mode="entry"),
 }
+# Phase 3 candidates (docs/research_protocol.md): the paper's section 6 volume-adjusted
+# signal and a no-trade band, on top of v0.3's variants.
+_VAR55_ENTRY = PCAConfig(n_factors=None, hedge_mode="entry")
+EXTENSION_VARIANTS: dict[str, PCAConfig] = {
+    "var55_volume": PCAConfig(n_factors=None, volume_adjusted=True),
+    "var55_entry_volume": replace(_VAR55_ENTRY, volume_adjusted=True),
+    "var55_entry_band05": replace(_VAR55_ENTRY, no_trade_band=0.5),
+    "var55_entry_band10": replace(_VAR55_ENTRY, no_trade_band=1.0),
+    "var55_entry_volume_band05": replace(_VAR55_ENTRY, volume_adjusted=True, no_trade_band=0.5),
+    "k15_entry_band05": PCAConfig(hedge_mode="entry", no_trade_band=0.5),
+}
+ALL_VARIANTS: dict[str, PCAConfig] = {**VARIANTS, **EXTENSION_VARIANTS}
 VARIANT_LABELS = {
     HEADLINE: "15 factors (paper)",
     "paper_var55": "55% of variance (paper)",
     "k15_entry_hedge": "15 factors, fixed hedge",
     "var55_entry_hedge": "55% of variance, fixed hedge",
+    "var55_volume": "55% of variance, volume-adjusted",
+    "var55_entry_volume": "55%, fixed hedge, volume-adjusted",
+    "var55_entry_band05": "55%, fixed hedge, band 0.5",
+    "var55_entry_band10": "55%, fixed hedge, band 1.0",
+    "var55_entry_volume_band05": "55%, fixed hedge, volume, band 0.5",
+    "k15_entry_band05": "15 factors, fixed hedge, band 0.5",
 }
 DEFAULT_COST_GRID = (0.0, 0.5, 1.0, 2.0, 3.0, 5.0, 7.5, 10.0)
 
@@ -65,6 +84,9 @@ class StudyData:
     membership: pd.DataFrame  # dates x tickers with data
     eligible: pd.DataFrame  # membership & liquidity
     coverage: pd.DataFrame  # members vs members with data, per date
+    # "raise" for Yahoo data (prices never stop mid-sample for a tradable name);
+    # "liquidate" for survivorship-free data, where delisted holdings become cash.
+    on_missing: str = "raise"
 
 
 def build_sp500_data(
@@ -82,8 +104,30 @@ def build_sp500_data(
     return assemble_data(panel, full, min_dollar_volume)
 
 
+def crsp_study_data(
+    daily: str | Path | pd.DataFrame,
+    members: str | Path | pd.DataFrame,
+    min_dollar_volume: float = 5e6,
+    start: str | None = None,
+    end: str | None = None,
+) -> StudyData:
+    """Survivorship-free study data from WRDS CRSP exports (see :mod:`sarb.data.crsp`).
+
+    Delisted holdings earn their delisting return and are then liquidated, so the
+    engine runs with ``on_missing="liquidate"``.
+    """
+    from sarb.data.crsp import crsp_membership, load_crsp_daily, load_crsp_sp500
+
+    panel, _ = load_crsp_daily(daily, start, end)
+    membership = crsp_membership(load_crsp_sp500(members), pd.DatetimeIndex(panel.close.index))
+    return assemble_data(panel, membership, min_dollar_volume, on_missing="liquidate")
+
+
 def assemble_data(
-    panel: PricePanel, full_membership: pd.DataFrame, min_dollar_volume: float = 5e6
+    panel: PricePanel,
+    full_membership: pd.DataFrame,
+    min_dollar_volume: float = 5e6,
+    on_missing: str = "raise",
 ) -> StudyData:
     """Align a price panel with a membership matrix (which may name tickers without data)."""
     idx = panel.close.index
@@ -92,7 +136,7 @@ def assemble_data(
     coverage = membership_coverage(full, has_data)
     membership = full.reindex(columns=panel.close.columns).fillna(False).astype(bool)
     eligible = membership & liquidity_mask(panel.dollar_volume, min_dollar_volume)
-    return StudyData(panel, membership, eligible, coverage)
+    return StudyData(panel, membership, eligible, coverage, on_missing)
 
 
 # --------------------------------------------------------------------------- study
@@ -204,6 +248,46 @@ def paper_style_costs(signals: PCASignals, cost_bps: float, leverage: float = 1.
     return (traded * cost_bps / 1e4).shift(1).fillna(0.0)
 
 
+def band_series(signals: PCASignals, config: PCAConfig) -> pd.Series:
+    """The no-trade band in weight units: ``no_trade_band`` stock legs per decision date."""
+    leg = config.leverage / signals.n_eligible.replace(0, np.nan)
+    return (config.no_trade_band * leg).fillna(0.0)
+
+
+def variant_signals(
+    data: StudyData, config: PCAConfig, start: str | pd.Timestamp, end: str | pd.Timestamp
+) -> PCASignals:
+    volume = data.panel.share_volume() if config.volume_adjusted else None
+    return pca_residual_signals(
+        data.panel.returns(), data.eligible, config, start=start, end=end, volume=volume
+    )
+
+
+def variant_backtest(
+    signals: PCASignals,
+    config: PCAConfig,
+    data: StudyData,
+    execution: str,
+    cost_bps: float,
+    short_borrow_cost_bps: float = 0.0,
+    impact: ImpactModel | None = None,
+) -> pd.DataFrame:
+    """Backtest one variant's targets over its own signal dates (first bar dropped)."""
+    close = data.panel.close.loc[signals.weights.index[0] : signals.weights.index[-1]]
+    open_ = data.panel.open.loc[close.index]
+    return backtest_targets(
+        signals.weights,
+        close,
+        open_,
+        execution,
+        cost_bps,
+        short_borrow_cost_bps,
+        impact=impact,
+        no_trade_band=band_series(signals, config),
+        on_missing=data.on_missing,
+    ).iloc[1:]
+
+
 def run_pca_study(
     data: StudyData,
     start: str,
@@ -218,16 +302,12 @@ def run_pca_study(
     variants = variants or VARIANTS
     if headline not in variants:
         headline = next(iter(variants))
-    rets = data.panel.returns()
     close = data.panel.close.loc[start:end]
-    open_ = data.panel.open.loc[close.index]
     results: dict[str, VariantResult] = {}
     for name, cfg in variants.items():
-        sig = pca_residual_signals(rets, data.eligible, cfg, start=start, end=end)
+        sig = variant_signals(data, cfg, start, end)
         bts = {
-            ex: backtest_targets(
-                sig.weights, close, open_, ex, cost_bps, short_borrow_cost_bps
-            ).iloc[1:]
+            ex: variant_backtest(sig, cfg, data, ex, cost_bps, short_borrow_cost_bps)
             for ex in executions
         }
         results[name] = VariantResult(
