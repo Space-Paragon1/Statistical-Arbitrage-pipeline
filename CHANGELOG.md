@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.4.0: a pre-registered attempt to rescue PCA stat-arb
+
+v0.3 found the signal intact but eaten by costs. v0.4 tests whether trading less, plus the paper's own volume-adjusted signal, changes that, under a protocol committed before any of it was run ([docs/research_protocol.md](docs/research_protocol.md)). Write-up: [research note, v0.4 section](docs/research_note.md#can-it-be-rescued-a-pre-registered-test-v04).
+
+### Result: not rescued
+
+| Selected candidate (55% of variance, fixed hedge, volume-adjusted, band 0.5) | Design 2010–2017 | Holdout 2018–2025 |
+|---|---:|---:|
+| Net Sharpe, 5 bps, next-open fills | −0.48 | +0.34, 95% CI [−0.51, 1.03] |
+| Deflated Sharpe, 10 trials (pass mark 0.95) | | 0.12 |
+| Break-even cost per side | 2.7 bps | 8.2 bps |
+| Net Sharpe with impact + 1 bp + borrow, at $1M / $10M / $100M / $1B | 0.10 / −0.22 / −1.23 / −4.41 | 0.63 / 0.49 / 0.04 / −1.42 |
+
+All ten candidates lose money over the design period. The rule's pick is also the best on the holdout, but every candidate improves there by 0.65 to 1.52, so the period accounts for most of the gain.
+
+### New
+
+* `sarb pca-protocol`: runs the protocol end to end. It ranks the ten candidates on the design period, runs the selected one once on the holdout, applies the pass mark, and then runs the post-hoc holdout for every candidate and the capacity table. It writes the figures, three CSVs and a JSON verdict carrying a fingerprint of the price data.
+* `sarb.research.registry`: an append-only trial registry ([docs/trials.csv](docs/trials.csv)) with a configuration hash per trial and a SHA-256 fingerprint of the data. `sarb pca --registry PATH` logs to it too.
+* `sarb.backtest.costs.ImpactModel`: square-root market impact `coef · σ · √(trade$ / ADV)` per dollar traded, at a stated capital, with σ and ADV lagged one day. With no impact model, the engine's results are unchanged.
+* No-trade band in `backtest_targets` / `backtest_weights`: a position within the band of its target is held rather than resized. Closing trades are always executed, and the decision uses only the book at decision time. A zero band reproduces the plain backtest exactly.
+* `PCAConfig(volume_adjusted=True)`: the paper's §6 "trading time" signal. Returns in the residual regression are scaled by trailing volume over today's volume. `PCAConfig(no_trade_band=c)` sets the band to `c` stock legs.
+* `sarb.data.crsp`: loads a WRDS CRSP daily stock file and S&P 500 membership spells into the study's panel and membership objects. Stocks are keyed by PERMNO, and a delisting return becomes a final overnight bar. `sarb pca --crsp-daily FILE --crsp-sp500 FILE` uses it.
+* `backtest_targets(..., on_missing="liquidate")`: a holding whose prices stop (a delisting) is closed at its last price instead of raising an error.
+* Charts: candidate ranking and net Sharpe against capital.
+
+### Checked
+
+* `sarb pca --variants paper_k15` still gives v0.3's numbers exactly: net Sharpe −1.54, 95% CI [−2.09, −1.00], gross 0.51 with next-open fills.
+
 ## 0.3.0: PCA statistical arbitrage on a point-in-time S&P 500
 
 An out-of-sample test of Avellaneda & Lee (2010), the standard industrial form of stat-arb, written up in [docs/research_note.md](docs/research_note.md).

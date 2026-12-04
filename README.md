@@ -32,6 +32,21 @@ The reversion signal is still there before costs, but the strategy trades about 
 
 ![Net Sharpe vs cost](docs/figures/pca_2010_2025_cost_curve.png)
 
+### Can it be rescued? A pre-registered test (v0.4)
+
+Trying variants until one works proves nothing, so the rescue attempt was fixed in advance ([protocol](docs/research_protocol.md), committed before any of it ran). There were ten candidates: v0.3's four, plus six that add a no-trade band and the paper's own volume-adjusted signal. A fixed rule picked the best on **2010–2017**, and only that one was run, once, on **2018–2025**.
+
+| Selected: 55% of variance, hedge fixed at entry, volume-adjusted, band 0.5 | Design 2010–2017 | Holdout 2018–2025 |
+|---|---:|---:|
+| Net Sharpe, 5 bps, next-open fills | −0.48 | **+0.34** [95% CI −0.51, 1.03] |
+| Break-even cost per side | 2.7 bps | 8.2 bps |
+| Turnover | 19× / yr | 19× / yr |
+| Deflated Sharpe (10 trials); pass mark 0.95 | | **0.12** |
+
+**Not rescued.** Trading less raised the break-even from 1.3 to about 8 bps, but the holdout result is not distinguishable from luck after ten trials. Run after the verdict, every candidate does better on 2018–2025 (by 0.65 to 1.52), so most of the improvement is the period, not the design. Under square-root market impact, the strategy stops working between $10M and $100M of capital. Details: [research note](docs/research_note.md#can-it-be-rescued-a-pre-registered-test-v04).
+
+![Design-period ranking](docs/figures/pca_protocol_design_ranking.png)
+
 <details>
 <summary>Cumulative returns, Sharpe by year, and universe coverage</summary>
 
@@ -153,6 +168,8 @@ Avellaneda & Lee (2010), with the paper's parameters. Each day, for the stocks t
 
 `cost = turnover × (fee_bps + slippage_bps)`, where turnover is `Σ|wₜ − w̃ₜ₋₁|` and `w̃` is yesterday's weights after drifting with yesterday's returns. Holding shares costs nothing; only real trades do. Short borrow is charged daily on short notional (`--borrow-bps`, annualized).
 
+Optionally, a square-root market-impact term `coef · σ · √(trade$ / ADV)` per dollar traded is added at a stated capital, with σ and ADV taken from the 20 days before the trade ([`backtest/costs.py`](src/sarb/backtest/costs.py)). A no-trade band leaves a position alone while it is within the band of its target. Closing trades always go through, and the decision uses only the book at decision time. Delisted holdings can be liquidated at their last price (`on_missing="liquidate"`).
+
 ---
 
 ## Quickstart
@@ -168,6 +185,8 @@ sarb sweep                        # parameter grid with a deflated-Sharpe haircu
 sarb paper                        # replay history through the live runner and paper broker
 sarb pca                          # Avellaneda-Lee on a point-in-time S&P 500, 2010-2025 (~5 min)
 sarb pca --start 2000-01-01 --end 2007-12-31   # the paper's own period, as a sanity check
+sarb pca-protocol                 # v0.4: pre-registered design/holdout test, logs every trial to docs/trials.csv
+sarb pca --crsp-daily dsf.csv.gz --crsp-sp500 msp500list.csv  # survivorship-free run on a WRDS CRSP export
 sarb <command> --help             # every option
 ```
 
@@ -205,7 +224,8 @@ src/sarb/
 ├── config.py                 # defaults and the research universe
 ├── data/
 │   ├── ingest.py             # Yahoo Finance / CSV loaders; chunked OHLC panel with retries
-│   └── universe.py           # point-in-time S&P 500 membership from the index change log
+│   ├── universe.py           # point-in-time S&P 500 membership from the index change log
+│   └── crsp.py               # WRDS CRSP daily + S&P 500 membership, delisting returns, PERMNO keys
 ├── features/
 │   ├── spread.py             # rolling OLS hedge, O(n) time-varying z-score, shared signal path
 │   └── kalman.py             # online Kalman hedge ratio (prior/posterior timing documented)
@@ -213,13 +233,16 @@ src/sarb/
 │   ├── pairs.py              # entry/exit/stop/time-stop state machine (shared with live)
 │   └── pca_residual.py       # Avellaneda-Lee eigenportfolios, OU s-scores, netted hedges
 ├── backtest/
-│   ├── engine.py             # asset-level weight engine; same-close / next-open / next-close fills
+│   ├── engine.py             # asset-level weight engine; fills, no-trade band, delisting liquidation
+│   ├── costs.py              # square-root market impact from trailing volatility and ADV
 │   └── walkforward.py        # daily-refit single-pair walk-forward backtest
 ├── research/
 │   ├── select_pairs.py       # prefilter → Engle-Granger → BH-FDR → rank → DSR
 │   ├── walkforward_portfolio.py  # quarterly multi-pair walk-forward portfolio
 │   ├── sweep.py              # parameter grid + deflated Sharpe of the best cell
 │   ├── pca_study.py          # the Avellaneda-Lee out-of-sample study behind `sarb pca`
+│   ├── pca_protocol.py       # the pre-registered design/holdout test behind `sarb pca-protocol`
+│   ├── registry.py           # append-only trial registry (config hash, data fingerprint)
 │   └── ml_select.py          # OPTICS/DBSCAN prefilter on correlation distance
 ├── stats/
 │   ├── cointegration.py      # Engle-Granger (MacKinnon), ADF, OU half-life

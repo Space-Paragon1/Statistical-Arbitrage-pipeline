@@ -85,4 +85,4 @@ Every candidate run, on any period, is appended to [`trials.csv`](trials.csv): r
 
 ## Amendments
 
-None yet.
+None. The protocol was run as written; the results are in the [research note](research_note.md#can-it-be-rescued-a-pre-registered-test-v04) and every trial is in [`trials.csv`](trials.csv).
