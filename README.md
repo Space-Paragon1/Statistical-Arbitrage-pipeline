@@ -187,6 +187,8 @@ sarb pca                          # Avellaneda-Lee on a point-in-time S&P 500, 2
 sarb pca --start 2000-01-01 --end 2007-12-31   # the paper's own period, as a sanity check
 sarb pca-protocol                 # v0.4: pre-registered design/holdout test, logs every trial to docs/trials.csv
 sarb pca --crsp-daily dsf.csv.gz --crsp-sp500 msp500list.csv  # survivorship-free run on a WRDS CRSP export
+sarb live run --broker sim        # the daily paper-trading job (docs/live_trading.md)
+sarb live report                  # paper P&L against the backtest, and tracking error
 sarb <command> --help             # every option
 ```
 
@@ -253,7 +255,12 @@ src/sarb/
 ├── risk/
 │   ├── covariance.py         # Ledoit-Wolf shrinkage, long-only min-variance weights
 │   └── limits.py             # position/gross caps, re-arming drawdown breaker, borrow
-├── live/                     # broker interface, paper broker, live runner (state carried, netted orders)
+├── live/
+│   ├── pca_live.py           # the daily PCA job: decide, plan, check, send, record; tracking report
+│   ├── orders.py             # whole-share order planning and pre-trade risk checks
+│   ├── state.py              # atomic JSON state with schema version and config hash
+│   ├── alpaca.py             # Alpaca paper API (REST, standard library), market-on-open orders
+│   └── broker.py, paper_broker.py, runner.py   # broker interface, paper broker, pairs runner
 └── viz/                      # tearsheet, spread/z-score, heatmap (object-oriented matplotlib)
 
 tests/                        # 140 tests, all synthetic data, no network

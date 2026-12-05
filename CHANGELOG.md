@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.5.0: from research to paper execution
+
+The research code now runs unchanged as a daily paper-trading job. Runbook: [docs/live_trading.md](docs/live_trading.md).
+
+### New
+
+* **One signal path.** The PCA strategy's daily loop is now `pca_step`, which advances an explicit `PCAState`. The backtest calls it for every day, and the live job calls it for one day (`pca_live_decision`). A parity test replays 160 days through the live path, with a short history and the state sent through JSON every day, and requires bit-identical weights.
+* **`sarb live run`**: one decision after the close, then market-on-open orders. It does nothing if the day is already decided, and steps through missed days before trading. Brokers: `dry-run`, `sim` (the local paper broker, filling at the next open) and `alpaca` (Alpaca's paper API; the live endpoint needs `--live`).
+* **Order planning and risk** (`sarb.live.orders`): whole shares netted against positions, flips split into a close and an open, the variant's no-trade band applied as the engine applies it. Checks on gross exposure, single-name weight, order size and turnover, plus a kill switch (`SARB_KILL_SWITCH`). A failed check blocks every order and is recorded.
+* **State** (`sarb.live.state`): an atomically written JSON state with a schema version and the configuration's hash, plus one record per run.
+* **Alpaca adapter** (`sarb.live.alpaca`): standard library only. Deterministic client order ids make resubmission safe. A refused order is recorded and the rest are sent; a server error stops the run, and a rerun is safe.
+* **`sarb live report`**: realised paper P&L against the backtest engine's prediction for the same targets, with the annualised tracking error and correlation, as a table, markdown and a chart.
+* **Scheduling**: `.github/workflows/paper-trading.yml`, off until `PAPER_TRADING_ENABLED` is set. It runs after 7 pm ET on trading days and keeps state and run records on the `paper-trading-state` branch. The runbook has a local cron example.
+* **Container**: a `Dockerfile` (multi-stage, non-root) for research runs and the live job, built and smoke-tested in CI.
+
+### Changed
+
+* `volume_multiplier` sums each day's window in a fixed order, so its value doesn't depend on where the series starts. The v0.4 design results are unchanged to six decimals.
+* `PaperBroker` gains `to_dict` / `from_dict`. `Order` gains `time_in_force` and `client_order_id`.
+* New dependency: `tzdata`, for US Eastern time where the system has no zone database.
+
+### Fixed during development
+
+* The first version of the live band only held positions that already existed. The engine also declines to open a new position within the band of zero, which applies to most small hedge legs. The tracking report showed it as a 0.92 correlation with the backtest; after the fix it is 0.99998, and a test guards it.
+
 ## 0.4.0: a pre-registered attempt to rescue PCA stat-arb
 
 v0.3 found the signal intact but eaten by costs. v0.4 tests whether trading less, plus the paper's own volume-adjusted signal, changes that, under a protocol committed before any of it was run ([docs/research_protocol.md](docs/research_protocol.md)). Write-up: [research note, v0.4 section](docs/research_note.md#can-it-be-rescued-a-pre-registered-test-v04).

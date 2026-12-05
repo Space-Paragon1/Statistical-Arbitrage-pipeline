@@ -52,17 +52,19 @@ The v0.3 result is "signal yes, profit no: it breaks even at 1–3 bps". Phase 3
 - [x] **3.7 Run the protocol and report.** Design-period ranking, one holdout run, capacity curve (net Sharpe against capital under the impact model), a new section in the research note, CHANGELOG 0.4.0.
   Result: **not rescued.** The selected candidate (55% of variance, fixed hedge, volume-adjusted, band 0.5) has a holdout net Sharpe of +0.34 (95% CI −0.51 to 1.03) and a deflated Sharpe of 0.12. Its break-even rose from 1.3 to 8.2 bps. See the [research note](docs/research_note.md#can-it-be-rescued-a-pre-registered-test-v04).
 
-## Phase 4 — From research to paper execution (v0.5)
+## Phase 4 — From research to paper execution (v0.5) ✅
 
-- [ ] **4.1 One PCA signal path.** The daily loop becomes a step function over an explicit, serialisable state, used by both the backtest and live trading. Parity test: replaying history day by day through the live path, with the state saved to disk and reloaded every day, reproduces the backtest's weights exactly.
-- [ ] **4.2 Persistent state.** JSON state with a schema version, written atomically; idempotent per trading date (a second run for the same date does nothing).
-- [ ] **4.3 Order planning and pre-trade risk.** Target weights × equity → whole-share orders netted against broker positions, with a minimum order size; position flips split into close and open orders. Checks before anything is sent: gross exposure, per-name weight, order notional and turnover caps, and a kill switch. Any failure blocks every order and is recorded.
-- [ ] **4.4 Alpaca broker adapter.** Account, positions, market-on-open orders, order status and the trading calendar over Alpaca's REST API. The paper endpoint is the default; the live endpoint is refused unless explicitly enabled. Client order ids make resubmission safe. Tests use a fake transport, so there is no network.
-- [ ] **4.5 `sarb live` command.** `dry-run` (default: plan and record, send nothing), `sim` (the paper broker) and `alpaca`. Each run writes a record: signals, risk checks, orders and broker responses.
-- [ ] **4.6 Scheduling.** A GitHub Actions workflow, off until a repository variable enables it, that runs after 7 pm ET on trading days (the window in which Alpaca accepts market-on-open orders) and carries state between runs; a local cron example.
+- [x] **4.1 One PCA signal path.** The daily loop becomes a step function over an explicit, serialisable state, used by both the backtest and live trading. Parity test: replaying history day by day through the live path, with the state saved to disk and reloaded every day, reproduces the backtest's weights exactly.
+- [x] **4.2 Persistent state.** JSON state with a schema version, written atomically; idempotent per trading date (a second run for the same date does nothing).
+- [x] **4.3 Order planning and pre-trade risk.** Target weights × equity → whole-share orders netted against broker positions, with a minimum order size; position flips split into close and open orders. Checks before anything is sent: gross exposure, per-name weight, order notional and turnover caps, and a kill switch. Any failure blocks every order and is recorded.
+- [x] **4.4 Alpaca broker adapter.** Account, positions, market-on-open orders, order status and the trading calendar over Alpaca's REST API. The paper endpoint is the default; the live endpoint is refused unless explicitly enabled. Client order ids make resubmission safe. Tests use a fake transport, so there is no network.
+- [x] **4.5 `sarb live` command.** `dry-run` (default: plan and record, send nothing), `sim` (the paper broker) and `alpaca`. Each run writes a record: signals, risk checks, orders and broker responses.
+- [~] **4.6 Scheduling.** A GitHub Actions workflow, off until a repository variable enables it, that runs after 7 pm ET on trading days (the window in which Alpaca accepts market-on-open orders) and carries state between runs; a local cron example.
   `[~]` Needs Alpaca paper keys stored as repository secrets.
-- [ ] **4.7 Monitoring.** `sarb live report`: realised paper P&L against what the backtest engine predicts for the same targets on the same days, and the tracking error between them.
-- [ ] **4.8 Container.** A Dockerfile for research runs and the live job, built in CI.
+- [x] **4.7 Monitoring.** `sarb live report`: realised paper P&L against what the backtest engine predicts for the same targets on the same days, and the tracking error between them.
+- [x] **4.8 Container.** A Dockerfile for research runs and the live job, built in CI.
+
+Runbook: [docs/live_trading.md](docs/live_trading.md). On synthetic data the sim broker tracks the backtest with a correlation of 0.99998; the tracking report found and fixed one live/backtest difference (the no-trade band for new positions).
 
 ## Phase 5 — Presentation and release (v1.0)
 

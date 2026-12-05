@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stat-arb-research-pipeline"
-version = "0.4.0"
+version = "0.5.0"
 description = "Research-grade statistical arbitrage pipeline (pairs trading and PCA residuals) with walk-forward validation"
 readme = "README.md"
 license = { file = "LICENSE" }
