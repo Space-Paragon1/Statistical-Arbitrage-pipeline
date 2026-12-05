@@ -74,6 +74,14 @@ Runbook: [docs/live_trading.md](docs/live_trading.md). On synthetic data the sim
 - [x] **5.4 Release v1.0.0.** CHANGELOG, a tag, and a GitHub release with the wheel and sdist built in CI.
 - [x] **5.5 Owner actions.** Things only the repository owner can do, listed with instructions: the CRSP run (3.6), Alpaca keys and enabling the schedule (4.6), optional PyPI publishing and GitHub Pages. See [docs/owner_actions.md](docs/owner_actions.md).
 
+## Phase 6 — A forward track record (v1.1)
+
+v1.0 shows the live path works on synthetic data. Phase 6 runs it forward in time, on market data nobody has seen, and fixes the one inconsistency left in the presentation.
+
+- [ ] **6.1 Start the paper track record.** Turn on the scheduled workflow with the `sim` broker (no keys needed) and start it with one manual run, so a forward record builds up on the `paper-trading-state` branch every trading day. Switching to Alpaca later (4.6) changes only the broker.
+- [ ] **6.2 One set of pairs numbers.** The submission page quotes KO/PEP from an older setup (2018–2025, out of sample from November 2022) while the README uses 2015–2024 with 2022–2024 out of sample. Regenerate the page's pairs table and charts with the README's setup and the same command (`sarb backtest`), so every number has one source.
+- [ ] **6.3 First month of paper trading.** After about 20 runs: the paper account's return against the backtest's prediction for the same targets, the tracking error, and anything that went wrong (blocked runs, failed downloads, late schedules). A section in the research note and the README, and release v1.1.0. This needs calendar time, not code.
+
 ---
 
 ## Backlog: deliberately out of scope for v1.0
