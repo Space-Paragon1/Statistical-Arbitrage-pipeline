@@ -6,14 +6,52 @@
 ![Lint](https://img.shields.io/badge/lint-ruff-informational)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-A statistical-arbitrage research pipeline (pairs trading and PCA residual reversion) built around one question: **does the edge survive honest testing?**
+A statistical-arbitrage research pipeline (pairs trading and PCA residual reversion) built around one question: **does the edge survive honest testing?** It covers everything from point-in-time data to a scheduled paper-trading job that runs the research code unchanged.
 
-Most stat-arb backtests answer a different question: can I find a strategy and parameters that looked good? This pipeline is built so that it can tell you **not** to trade. Every number below is out of sample. Each claim about rigor is enforced by a test, and both headline results are strategies the pipeline declines to trade.
+Most stat-arb backtests answer a different question: can I find a strategy and parameters that looked good? This pipeline is built so that it can tell you **not** to trade. Every number below is out of sample, each claim about rigor is enforced by a named test, and the one attempt to rescue a strategy was pre-registered before it was run.
 
+## Findings at a glance
+
+| Question | Answer | Details |
+|---|---|---|
+| Do textbook pairs have an out-of-sample edge? | **No.** FDR control kept the book flat in 26 of 28 quarters, and KO/PEP's out-of-sample Sharpe is −0.49. | [Pairs results](#pairs-trading-results-20152024-daily-out-of-sample) |
+| Does Avellaneda & Lee's PCA stat-arb survive publication? | **The signal does, the profit doesn't.** Gross Sharpe 0.80 over 2010–2025, but −1.54 after the paper's own 5 bps. The same code reproduces the paper's period (gross 1.31, 2000–2007). | [Research note](docs/research_note.md) |
+| Can it be rescued by trading less? *(pre-registered)* | **No.** The break-even cost rises from 1.3 to 8.2 bps, but the holdout Sharpe of +0.34 has a CI that includes zero and a deflated Sharpe of 0.12. Under market impact it stops working between $10M and $100M. | [Protocol](docs/research_protocol.md), [results](docs/research_note.md#can-it-be-rescued-a-pre-registered-test-v04) |
+| Does the research code run unchanged in production? | **Yes.** The backtest and the live job share one step function. The live path reproduces the backtest's weights bit for bit, and a simulated account tracks the backtest with a correlation of 0.99998. | [Live trading](#live-trading-paper), [runbook](docs/live_trading.md) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph data["Point-in-time data"]
+        prices["Prices<br/>Yahoo or CRSP"]
+        members["S&P 500 membership<br/>from the change log"]
+    end
+    subgraph strategy["Strategies"]
+        pairs["Pairs<br/>Engle-Granger, BH-FDR"]
+        pca["PCA residuals<br/>pca_step(state)"]
+    end
+    subgraph research["Research"]
+        engine["Backtest engine<br/>fills, costs, impact, band"]
+        stats["Bootstrap CI, PSR,<br/>deflated Sharpe"]
+        protocol["Pre-registered protocol<br/>and trial registry"]
+    end
+    subgraph live["Paper trading"]
+        job["sarb live run"]
+        risk["Orders and<br/>risk checks"]
+        broker["dry-run / sim / Alpaca"]
+        report["sarb live report"]
+    end
+    prices --> pairs & pca
+    members --> pca
+    pairs --> engine
+    pca --> engine --> stats --> protocol
+    pca -->|same step function| job --> risk --> broker
+    broker -->|equity| report
+    engine -->|prediction| report
 ```
-data ─▶ prefilter ─▶ Engle-Granger ─▶ BH-FDR ─▶ rank on VAL ─▶ deflate ─▶ size & allocate ─▶ asset-level engine
-         (TRAIN)       (TRAIN)        (all pairs)   (frozen β)     (DSR)      (TRAIN+VAL only)    (costs, borrow, netting)
-```
+
+Module map, data flow and timing conventions: [docs/architecture.md](docs/architecture.md).
 
 ---
 
@@ -58,6 +96,11 @@ Trying variants until one works proves nothing, so the rescue attempt was fixed 
 
 ## Pairs trading results (2015–2024, daily, out of sample)
 
+```
+data ─▶ prefilter ─▶ Engle-Granger ─▶ BH-FDR ─▶ rank on VAL ─▶ deflate ─▶ size & allocate ─▶ asset-level engine
+         (TRAIN)       (TRAIN)        (all pairs)   (frozen β)     (DSR)      (TRAIN+VAL only)    (costs, borrow, netting)
+```
+
 ### 1. On a 16-ticker US universe, the pipeline declines to trade, and that is the right call
 
 The quarterly walk-forward portfolio selects pairs on two years of training data plus six months of validation, then trades the next quarter. In **26 of 28 quarters** no pair survived Benjamini-Hochberg FDR control, so the book stayed flat. If you force it to trade the lowest p-values anyway (the "fallback" that v0.1 used silently), it is in the market 91% of the time and draws down 29%.
@@ -98,6 +141,27 @@ Reproduce everything above with `make results` (downloads once, then caches unde
 
 ---
 
+## Live trading (paper)
+
+`sarb live run` runs the PCA strategy once a day after the close:
+
+1. It loads the saved state. If the day was already decided it stops, and it steps through any missed days without trading.
+2. It decides with **the backtest's own step function**, so the weights are the ones the backtest would hold.
+3. It turns them into whole-share orders against the account, with the variant's no-trade band and pre-trade risk checks (gross exposure, name weight, order size, turnover, kill switch).
+4. It sends market-on-open orders, the fill the backtest's `next_open` execution assumes, through a dry run, a local simulated account or **Alpaca's paper API**.
+5. It records everything and saves the state atomically.
+
+`sarb live report` then compares the account's P&L with what the backtest engine predicts for the same targets, and reports the tracking error. A GitHub Actions workflow runs the job every trading evening (off until enabled) and commits each run to a `paper-trading-state` branch. A Dockerfile packages it.
+
+```bash
+sarb live run --broker sim         # or dry-run (default), or alpaca with paper keys
+sarb live report --out reports/live
+```
+
+Setup, safety controls, failure modes and recovery: **[docs/live_trading.md](docs/live_trading.md)**.
+
+---
+
 ## What makes it rigorous
 
 Every guarantee below is enforced in code **and** checked by a named test.
@@ -109,7 +173,11 @@ Every guarantee below is enforced in code **and** checked by a named test.
 | **Faithful replication** | Avellaneda & Lee's parameters unchanged; vectorised implementation | `test_fit_day_matches_reference_implementation` (slow stock-by-stock re-implementation of the paper's appendix, to 1e-8) |
 | **Hedges really hedge** | Each position is hedged with its eigenportfolio betas, netted across stocks | `test_hedged_book_has_zero_in_sample_factor_exposure` (to 1e-12) |
 | **Execution realism** | Same-close, next-open or next-close fills; next open splits the day into overnight and intraday returns | `test_next_open_equals_close_when_no_overnight_moves`, `…_equals_next_close_when_no_intraday_moves` |
-| **Backtest = live** | One signal path (`compute_pair_signals` + `next_state`) shared by the backtest and the live runner | `test_live_signal_matches_backtest` replays history through the live code and must reproduce every backtest decision |
+| **Backtest = live** | One signal path per strategy, shared by the backtest and the live job: `compute_pair_signals` + `next_state` for pairs, `pca_step` over an explicit state for PCA | `test_live_signal_matches_backtest` (pairs); `test_live_replay_reproduces_the_backtest_exactly` replays 160 days through the PCA live path, with a short history and the state sent through JSON every day, and requires **bit-identical** weights |
+| **No result-driven research** | Phase 3's candidates, selection rule and pass mark were committed before any of it ran; every trial is logged with a configuration hash and a data fingerprint | `test_selection_follows_the_rule`, `test_verdict_applies_both_criteria`, `test_registry_records_every_trial_in_order` |
+| **Realistic costs** | Square-root market impact from volatility and volume known before the trade; a no-trade band that never uses the fill price | `test_impact_scales_with_size_to_the_power_one_and_a_half`, `test_impact_uses_estimates_from_before_the_trade`, `test_band_backtest_has_no_lookahead` |
+| **Safe execution** | Runs are idempotent per date, client order ids make resent orders duplicates, a failed check or the kill switch blocks every order, the live endpoint needs explicit consent | `test_dry_run_plans_records_and_is_idempotent`, `test_resubmitting_the_same_order_does_not_double_trade`, `test_kill_switch_blocks_everything_and_the_day_can_be_rerun`, `test_paper_is_the_default_and_live_needs_explicit_consent` |
+| **Live tracks the backtest** | A report compares the paper account with the engine's prediction for the same targets | `test_sim_fills_at_the_next_open_and_tracks_the_backtest` (correlation > 0.999) |
 | **Correct hedge units** | β from a price regression is a *share* ratio and is converted to dollar weights with prices | `test_pair_pnl_equals_spread_pnl`: engine P&L ≡ ΔSpread / gross notional, to 1e-12 |
 | **Valid cointegration p-values** | Engle-Granger test with MacKinnon critical values, not plain ADF on fitted residuals | `test_engle_granger_rejects_independent_random_walks` (≈5% size), `…_more_conservative_than_naive_adf` |
 | **Multiple-testing control** | Benjamini-Hochberg across *all* tested pairs; strict by default (no silent fallback) | `test_benjamini_hochberg_matches_statsmodels`, `test_scan_report_strict_fdr` |
@@ -119,7 +187,7 @@ Every guarantee below is enforced in code **and** checked by a named test.
 | **Real shrinkage** | Exact Ledoit-Wolf (2004) estimator, no sklearn dependency | `test_ledoit_wolf_matches_sklearn` (to 1e-10) |
 | **Risk controls that work** | Drawdown breaker on *current* drawdown with re-arming; daily gross-exposure cap | `test_drawdown_breaker_rearms`, `test_gross_exposure_cap` |
 
-140 tests, 92% branch coverage, about 25 s. CI runs ruff, mypy and pytest on Python 3.10–3.13.
+218 tests, 94% branch coverage, about 35 s, all on synthetic data with no network. CI runs ruff, mypy and pytest on Python 3.10–3.13 and builds the Docker image.
 
 ---
 
@@ -263,7 +331,7 @@ src/sarb/
 │   └── broker.py, paper_broker.py, runner.py   # broker interface, paper broker, pairs runner
 └── viz/                      # tearsheet, spread/z-score, heatmap (object-oriented matplotlib)
 
-tests/                        # 140 tests, all synthetic data, no network
+tests/                        # 218 tests, all synthetic data, no network
 notebooks/01_eda_pairs.ipynb  # guided walkthrough, including why naive ADF over-rejects
 scripts/make_readme_figures.py
 ```
@@ -279,13 +347,13 @@ pre-commit install
 
 ## Limitations and next steps
 
-* **Survivorship bias.** The pairs universe is today's familiar large caps and ETFs. The PCA study uses point-in-time index membership, but Yahoo drops delisted companies, so 33% of 2010's members (3% of 2025's) have no price history and can't be traded. That most likely flatters the strategy; CRSP-style data would close the gap.
+* **Survivorship bias.** The pairs universe is today's familiar large caps and ETFs. The PCA study uses point-in-time index membership, but Yahoo drops delisted companies, so 33% of 2010's members (3% of 2025's) have no price history and can't be traded. That most likely flatters the strategy. The pipeline can load a WRDS CRSP export with delisting returns (`--crsp-daily`, `--crsp-sp500`), but running it needs a WRDS licence.
 * **Small universe.** 16 tickers give 120 pairs. Sector- or industry-matched candidates over a broad universe is the natural next step, with FDR control doing more work as the number of tests grows.
-* **Execution.** Pairs fills happen at the signal close (a market-on-close assumption); the PCA study also reports next-open and next-close fills. Costs are linear in turnover: there's no market-impact model and no borrow-availability constraint.
+* **Execution.** Pairs fills happen at the signal close (a market-on-close assumption); the PCA study also reports next-open and next-close fills. Headline costs are linear in turnover; square-root impact and a borrow fee are a secondary analysis with a literature coefficient, not one calibrated to real fills. There is no borrow-availability constraint in the backtest; in paper trading, Alpaca's refusals are recorded per order.
 * **Engle-Granger asymmetry.** EG tests Y on X only. Johansen's test is symmetric and handles baskets of more than two assets.
 * **Structural breaks.** The test above caught the COVID-era false positives after the fact. A break test such as CUSUM on the spread, or a regime filter, could catch them before trading.
 
-See [CHANGELOG.md](CHANGELOG.md) for the v0.2 methodology corrections and their before/after impact, and [docs/research_note.md](docs/research_note.md) for the PCA study. The plan from here, with what is already done, is in [ROADMAP.md](ROADMAP.md).
+See [CHANGELOG.md](CHANGELOG.md) for each release, including the v0.2 methodology corrections and their before/after impact; [docs/research_note.md](docs/research_note.md) for the PCA study; [docs/live_trading.md](docs/live_trading.md) for the paper-trading runbook; [ROADMAP.md](ROADMAP.md) for the plan, with what is done; and [docs/owner_actions.md](docs/owner_actions.md) for the steps that need an account or licence (CRSP, Alpaca keys, PyPI).
 
 ## License
 
