@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 
 from sarb.live.broker import BaseBroker, Fill, Order
 
@@ -74,3 +75,41 @@ class PaperBroker(BaseBroker):
 
     def get_fill_history(self) -> list[Fill]:
         return list(self._fills)
+
+    # ------------------------------------------------------------ persistence
+    def to_dict(self) -> dict[str, Any]:
+        """JSON-ready snapshot: settings, cash, positions and fills (prices are not kept)."""
+        return {
+            "initial_capital": self.initial_capital,
+            "fee_bps": self.fee_bps,
+            "slippage_bps": self.slippage_bps,
+            "cash": self._cash,
+            "positions": dict(self._positions),
+            "fills": [
+                {
+                    "ticker": f.ticker,
+                    "quantity": f.quantity,
+                    "fill_price": f.fill_price,
+                    "timestamp": f.timestamp.isoformat(),
+                    "commission": f.commission,
+                }
+                for f in self._fills
+            ],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> PaperBroker:
+        b = cls(data["initial_capital"], data["fee_bps"], data["slippage_bps"])
+        b._cash = float(data["cash"])
+        b._positions = {k: float(v) for k, v in data["positions"].items()}
+        b._fills = [
+            Fill(
+                ticker=f["ticker"],
+                quantity=float(f["quantity"]),
+                fill_price=float(f["fill_price"]),
+                timestamp=datetime.fromisoformat(f["timestamp"]),
+                commission=float(f.get("commission", 0.0)),
+            )
+            for f in data.get("fills", [])
+        ]
+        return b

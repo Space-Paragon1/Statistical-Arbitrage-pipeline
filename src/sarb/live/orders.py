@@ -64,6 +64,11 @@ class RiskCheck:
     passed: bool
     rule: str = "<="  # what "passed" means: value <rule> limit
 
+    def __post_init__(self) -> None:  # plain Python types, so records serialise to JSON
+        object.__setattr__(self, "value", float(self.value))
+        object.__setattr__(self, "limit", float(self.limit))
+        object.__setattr__(self, "passed", bool(self.passed))
+
 
 @dataclass(frozen=True)
 class RiskReport:
