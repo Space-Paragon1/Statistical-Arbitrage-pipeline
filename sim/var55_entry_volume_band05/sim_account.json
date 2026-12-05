@@ -1,0 +1,457 @@
+{
+ "broker": {
+  "cash": 1000000.0,
+  "fee_bps": 5.0,
+  "fills": [],
+  "initial_capital": 1000000.0,
+  "positions": {},
+  "slippage_bps": 0.0
+ },
+ "pending": {
+  "sarb-20261204-AAPL-open": {
+   "quantity": 6.0,
+   "ticker": "AAPL"
+  },
+  "sarb-20261204-ABBV-open": {
+   "quantity": 9.0,
+   "ticker": "ABBV"
+  },
+  "sarb-20261204-ADI-open": {
+   "quantity": 5.0,
+   "ticker": "ADI"
+  },
+  "sarb-20261204-AEE-open": {
+   "quantity": 18.0,
+   "ticker": "AEE"
+  },
+  "sarb-20261204-AFL-open": {
+   "quantity": 21.0,
+   "ticker": "AFL"
+  },
+  "sarb-20261204-AIZ-open": {
+   "quantity": 7.0,
+   "ticker": "AIZ"
+  },
+  "sarb-20261204-AKAM-open": {
+   "quantity": -19.0,
+   "ticker": "AKAM"
+  },
+  "sarb-20261204-ALL-open": {
+   "quantity": -6.0,
+   "ticker": "ALL"
+  },
+  "sarb-20261204-ALLE-open": {
+   "quantity": 10.0,
+   "ticker": "ALLE"
+  },
+  "sarb-20261204-AMAT-open": {
+   "quantity": 6.0,
+   "ticker": "AMAT"
+  },
+  "sarb-20261204-AME-open": {
+   "quantity": 7.0,
+   "ticker": "AME"
+  },
+  "sarb-20261204-AWK-open": {
+   "quantity": -12.0,
+   "ticker": "AWK"
+  },
+  "sarb-20261204-AXON-open": {
+   "quantity": -5.0,
+   "ticker": "AXON"
+  },
+  "sarb-20261204-CARR-open": {
+   "quantity": -38.0,
+   "ticker": "CARR"
+  },
+  "sarb-20261204-CDNS-open": {
+   "quantity": 6.0,
+   "ticker": "CDNS"
+  },
+  "sarb-20261204-CDW-open": {
+   "quantity": -12.0,
+   "ticker": "CDW"
+  },
+  "sarb-20261204-CF-open": {
+   "quantity": -18.0,
+   "ticker": "CF"
+  },
+  "sarb-20261204-CFG-open": {
+   "quantity": 33.0,
+   "ticker": "CFG"
+  },
+  "sarb-20261204-CHTR-open": {
+   "quantity": -14.0,
+   "ticker": "CHTR"
+  },
+  "sarb-20261204-COIN-open": {
+   "quantity": 22.0,
+   "ticker": "COIN"
+  },
+  "sarb-20261204-CVS-open": {
+   "quantity": -20.0,
+   "ticker": "CVS"
+  },
+  "sarb-20261204-DDOG-open": {
+   "quantity": 11.0,
+   "ticker": "DDOG"
+  },
+  "sarb-20261204-EBAY-open": {
+   "quantity": 16.0,
+   "ticker": "EBAY"
+  },
+  "sarb-20261204-EOG-open": {
+   "quantity": 15.0,
+   "ticker": "EOG"
+  },
+  "sarb-20261204-EQT-open": {
+   "quantity": -42.0,
+   "ticker": "EQT"
+  },
+  "sarb-20261204-EVRG-open": {
+   "quantity": 26.0,
+   "ticker": "EVRG"
+  },
+  "sarb-20261204-EXPD-open": {
+   "quantity": -9.0,
+   "ticker": "EXPD"
+  },
+  "sarb-20261204-FITB-open": {
+   "quantity": 41.0,
+   "ticker": "FITB"
+  },
+  "sarb-20261204-FTNT-open": {
+   "quantity": -10.0,
+   "ticker": "FTNT"
+  },
+  "sarb-20261204-GDDY-open": {
+   "quantity": 21.0,
+   "ticker": "GDDY"
+  },
+  "sarb-20261204-GEHC-open": {
+   "quantity": -23.0,
+   "ticker": "GEHC"
+  },
+  "sarb-20261204-GEN-open": {
+   "quantity": -61.0,
+   "ticker": "GEN"
+  },
+  "sarb-20261204-GILD-open": {
+   "quantity": 13.0,
+   "ticker": "GILD"
+  },
+  "sarb-20261204-GLW-open": {
+   "quantity": 16.0,
+   "ticker": "GLW"
+  },
+  "sarb-20261204-GWW-open": {
+   "quantity": -1.0,
+   "ticker": "GWW"
+  },
+  "sarb-20261204-HAL-open": {
+   "quantity": -65.0,
+   "ticker": "HAL"
+  },
+  "sarb-20261204-HBAN-open": {
+   "quantity": 137.0,
+   "ticker": "HBAN"
+  },
+  "sarb-20261204-HPE-open": {
+   "quantity": 40.0,
+   "ticker": "HPE"
+  },
+  "sarb-20261204-HSY-open": {
+   "quantity": -11.0,
+   "ticker": "HSY"
+  },
+  "sarb-20261204-HUBB-open": {
+   "quantity": 3.0,
+   "ticker": "HUBB"
+  },
+  "sarb-20261204-HUM-open": {
+   "quantity": -4.0,
+   "ticker": "HUM"
+  },
+  "sarb-20261204-IBM-open": {
+   "quantity": -8.0,
+   "ticker": "IBM"
+  },
+  "sarb-20261204-IEX-open": {
+   "quantity": 8.0,
+   "ticker": "IEX"
+  },
+  "sarb-20261204-IQV-open": {
+   "quantity": -7.0,
+   "ticker": "IQV"
+  },
+  "sarb-20261204-ITW-open": {
+   "quantity": 7.0,
+   "ticker": "ITW"
+  },
+  "sarb-20261204-IVZ-open": {
+   "quantity": -73.0,
+   "ticker": "IVZ"
+  },
+  "sarb-20261204-JKHY-open": {
+   "quantity": -11.0,
+   "ticker": "JKHY"
+  },
+  "sarb-20261204-KEY-open": {
+   "quantity": 99.0,
+   "ticker": "KEY"
+  },
+  "sarb-20261204-KEYS-open": {
+   "quantity": 6.0,
+   "ticker": "KEYS"
+  },
+  "sarb-20261204-LEN-open": {
+   "quantity": 23.0,
+   "ticker": "LEN"
+  },
+  "sarb-20261204-LH-open": {
+   "quantity": -5.0,
+   "ticker": "LH"
+  },
+  "sarb-20261204-LLY-open": {
+   "quantity": 2.0,
+   "ticker": "LLY"
+  },
+  "sarb-20261204-LULU-open": {
+   "quantity": 19.0,
+   "ticker": "LULU"
+  },
+  "sarb-20261204-LVS-open": {
+   "quantity": -66.0,
+   "ticker": "LVS"
+  },
+  "sarb-20261204-LYV-open": {
+   "quantity": -10.0,
+   "ticker": "LYV"
+  },
+  "sarb-20261204-MAR-open": {
+   "quantity": 5.0,
+   "ticker": "MAR"
+  },
+  "sarb-20261204-MCD-open": {
+   "quantity": -7.0,
+   "ticker": "MCD"
+  },
+  "sarb-20261204-MDT-open": {
+   "quantity": 24.0,
+   "ticker": "MDT"
+  },
+  "sarb-20261204-MPC-open": {
+   "quantity": 5.0,
+   "ticker": "MPC"
+  },
+  "sarb-20261204-MRVL-open": {
+   "quantity": 12.0,
+   "ticker": "MRVL"
+  },
+  "sarb-20261204-MSFT-open": {
+   "quantity": 4.0,
+   "ticker": "MSFT"
+  },
+  "sarb-20261204-MSI-open": {
+   "quantity": -4.0,
+   "ticker": "MSI"
+  },
+  "sarb-20261204-MTD-open": {
+   "quantity": 1.0,
+   "ticker": "MTD"
+  },
+  "sarb-20261204-NKE-open": {
+   "quantity": 57.0,
+   "ticker": "NKE"
+  },
+  "sarb-20261204-NOW-open": {
+   "quantity": 25.0,
+   "ticker": "NOW"
+  },
+  "sarb-20261204-NRG-open": {
+   "quantity": -24.0,
+   "ticker": "NRG"
+  },
+  "sarb-20261204-NSC-open": {
+   "quantity": -5.0,
+   "ticker": "NSC"
+  },
+  "sarb-20261204-NTAP-open": {
+   "quantity": 11.0,
+   "ticker": "NTAP"
+  },
+  "sarb-20261204-NTRS-open": {
+   "quantity": -13.0,
+   "ticker": "NTRS"
+  },
+  "sarb-20261204-NUE-open": {
+   "quantity": -7.0,
+   "ticker": "NUE"
+  },
+  "sarb-20261204-NVDA-open": {
+   "quantity": 13.0,
+   "ticker": "NVDA"
+  },
+  "sarb-20261204-O-open": {
+   "quantity": -20.0,
+   "ticker": "O"
+  },
+  "sarb-20261204-OKE-open": {
+   "quantity": -17.0,
+   "ticker": "OKE"
+  },
+  "sarb-20261204-ON-open": {
+   "quantity": 27.0,
+   "ticker": "ON"
+  },
+  "sarb-20261204-PANW-open": {
+   "quantity": -4.0,
+   "ticker": "PANW"
+  },
+  "sarb-20261204-PCAR-open": {
+   "quantity": -22.0,
+   "ticker": "PCAR"
+  },
+  "sarb-20261204-PKG-open": {
+   "quantity": 8.0,
+   "ticker": "PKG"
+  },
+  "sarb-20261204-PNR-open": {
+   "quantity": -32.0,
+   "ticker": "PNR"
+  },
+  "sarb-20261204-PODD-open": {
+   "quantity": 17.0,
+   "ticker": "PODD"
+  },
+  "sarb-20261204-PPG-open": {
+   "quantity": -19.0,
+   "ticker": "PPG"
+  },
+  "sarb-20261204-PSA-open": {
+   "quantity": 8.0,
+   "ticker": "PSA"
+  },
+  "sarb-20261204-PTC-open": {
+   "quantity": 11.0,
+   "ticker": "PTC"
+  },
+  "sarb-20261204-QCOM-open": {
+   "quantity": 12.0,
+   "ticker": "QCOM"
+  },
+  "sarb-20261204-REG-open": {
+   "quantity": -14.0,
+   "ticker": "REG"
+  },
+  "sarb-20261204-RJF-open": {
+   "quantity": -12.0,
+   "ticker": "RJF"
+  },
+  "sarb-20261204-ROP-open": {
+   "quantity": -4.0,
+   "ticker": "ROP"
+  },
+  "sarb-20261204-ROST-open": {
+   "quantity": 9.0,
+   "ticker": "ROST"
+  },
+  "sarb-20261204-RTX-open": {
+   "quantity": -7.0,
+   "ticker": "RTX"
+  },
+  "sarb-20261204-SLB-open": {
+   "quantity": -42.0,
+   "ticker": "SLB"
+  },
+  "sarb-20261204-SNPS-open": {
+   "quantity": 5.0,
+   "ticker": "SNPS"
+  },
+  "sarb-20261204-STLD-open": {
+   "quantity": -9.0,
+   "ticker": "STLD"
+  },
+  "sarb-20261204-TER-open": {
+   "quantity": 8.0,
+   "ticker": "TER"
+  },
+  "sarb-20261204-TKO-open": {
+   "quantity": -10.0,
+   "ticker": "TKO"
+  },
+  "sarb-20261204-TRMB-open": {
+   "quantity": 35.0,
+   "ticker": "TRMB"
+  },
+  "sarb-20261204-TSCO-open": {
+   "quantity": 56.0,
+   "ticker": "TSCO"
+  },
+  "sarb-20261204-TXT-open": {
+   "quantity": 26.0,
+   "ticker": "TXT"
+  },
+  "sarb-20261204-UDR-open": {
+   "quantity": 28.0,
+   "ticker": "UDR"
+  },
+  "sarb-20261204-UHS-open": {
+   "quantity": 11.0,
+   "ticker": "UHS"
+  },
+  "sarb-20261204-UNH-open": {
+   "quantity": -5.0,
+   "ticker": "UNH"
+  },
+  "sarb-20261204-UPS-open": {
+   "quantity": -18.0,
+   "ticker": "UPS"
+  },
+  "sarb-20261204-USB-open": {
+   "quantity": 36.0,
+   "ticker": "USB"
+  },
+  "sarb-20261204-VRSN-open": {
+   "quantity": -5.0,
+   "ticker": "VRSN"
+  },
+  "sarb-20261204-VRTX-open": {
+   "quantity": -3.0,
+   "ticker": "VRTX"
+  },
+  "sarb-20261204-VTR-open": {
+   "quantity": -12.0,
+   "ticker": "VTR"
+  },
+  "sarb-20261204-VZ-open": {
+   "quantity": -39.0,
+   "ticker": "VZ"
+  },
+  "sarb-20261204-WELL-open": {
+   "quantity": -5.0,
+   "ticker": "WELL"
+  },
+  "sarb-20261204-WMB-open": {
+   "quantity": -25.0,
+   "ticker": "WMB"
+  },
+  "sarb-20261204-WMT-open": {
+   "quantity": 17.0,
+   "ticker": "WMT"
+  },
+  "sarb-20261204-WTW-open": {
+   "quantity": -6.0,
+   "ticker": "WTW"
+  },
+  "sarb-20261204-YUM-open": {
+   "quantity": -12.0,
+   "ticker": "YUM"
+  },
+  "sarb-20261204-ZBH-open": {
+   "quantity": -18.0,
+   "ticker": "ZBH"
+  }
+ },
+ "pending_date": "2026-12-04"
+}
