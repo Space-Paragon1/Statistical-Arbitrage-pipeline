@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.0.0: complete
+
+Every item on the [roadmap](ROADMAP.md) is done. The steps that remain need an account or a licence and are listed in [docs/owner_actions.md](docs/owner_actions.md).
+
+### What 1.0 contains
+
+| Phase | Question | Result |
+|---|---|---|
+| Pairs (0.1–0.2) | Do textbook pairs have an out-of-sample edge? | No: FDR control kept the book flat in 26 of 28 quarters; KO/PEP out of sample −0.49. |
+| PCA (0.3) | Does Avellaneda & Lee survive publication? | The signal does (gross 0.80), the profit doesn't (−1.54 at 5 bps). |
+| Rescue (0.4) | Does trading less rescue it, under a pre-registered test? | No: holdout +0.34, CI includes zero, deflated Sharpe 0.12. |
+| Execution (0.5) | Does the research code run unchanged in production? | Yes: bit-identical live/backtest weights; the sim tracks the backtest with a correlation of 0.99998. |
+
+### New in 1.0
+
+* **README** restructured: findings first, an architecture diagram, and how live trading works.
+* **[docs/architecture.md](docs/architecture.md)**: design principles, module map, data flow for the study and a live run, timing conventions, state, and the testing strategy.
+* **[docs/owner_actions.md](docs/owner_actions.md)**: the CRSP run, enabling scheduled paper trading, and optional PyPI and GitHub Pages publishing, with instructions.
+* **Release workflow**: a `v*` tag builds the wheel and sdist, checks that the tag matches the package version, installs and smoke-tests the wheel, and creates a GitHub release with both files attached and this CHANGELOG section as its notes.
+* **Submission page** refreshed with the pre-registered test and paper execution.
+
+### Changed
+
+* Packaging uses an SPDX license expression (`license = "MIT"`, setuptools ≥ 77). The old table form is deprecated, and setuptools stops building it in February 2027.
+
 ## 0.5.0: from research to paper execution
 
 The research code now runs unchanged as a daily paper-trading job. Runbook: [docs/live_trading.md](docs/live_trading.md).

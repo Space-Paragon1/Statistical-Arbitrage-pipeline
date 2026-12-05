@@ -5,7 +5,7 @@ This project answers two questions, and every item below serves one of them.
 1. **Research.** Does equity statistical arbitrage survive honest testing, and if not, exactly why?
 2. **Engineering.** Can a research signal be taken to (paper) execution with the same guarantees the backtest has: no lookahead, one code path, and costs that match real trades?
 
-**Definition of done for every item:** code, tests and docs; `make check` green locally and in CI; merged to `main` through a pull request. An item is checked only when all of that is true.
+**Definition of done for every item:** code, tests and docs; `make check` green locally and in CI; on `main` (through a pull request up to v0.4, and committed directly to `main` from v0.5, at the owner's request). An item is checked only when all of that is true.
 
 Legend: `[x]` done · `[ ]` to do · `[~]` done in the repo, but finishing it needs an owner action (an account or credentials the code cannot have).
 
@@ -66,13 +66,13 @@ The v0.3 result is "signal yes, profit no: it breaks even at 1–3 bps". Phase 3
 
 Runbook: [docs/live_trading.md](docs/live_trading.md). On synthetic data the sim broker tracks the backtest with a correlation of 0.99998; the tracking report found and fixed one live/backtest difference (the no-trade band for new positions).
 
-## Phase 5 — Presentation and release (v1.0)
+## Phase 5 — Presentation and release (v1.0) ✅
 
-- [ ] **5.1 README.** Findings first, an architecture diagram, how to reproduce, how live trading works.
-- [ ] **5.2 Docs.** `docs/architecture.md` (module map, data flow, timing conventions) and `docs/live_trading.md` (runbook: setup, keys, kill switch, failure modes, recovery).
-- [ ] **5.3 Submission page.** Refreshed with the Phase 3 and Phase 4 results.
-- [ ] **5.4 Release v1.0.0.** CHANGELOG, a tag, and a GitHub release with the wheel and sdist built in CI.
-- [ ] **5.5 Owner actions.** Things only the repository owner can do, listed with instructions: the CRSP run (3.6), Alpaca keys and enabling the schedule (4.6), optional PyPI publishing and GitHub Pages.
+- [x] **5.1 README.** Findings first, an architecture diagram, how to reproduce, how live trading works.
+- [x] **5.2 Docs.** `docs/architecture.md` (module map, data flow, timing conventions) and `docs/live_trading.md` (runbook: setup, keys, kill switch, failure modes, recovery).
+- [x] **5.3 Submission page.** Refreshed with the Phase 3 and Phase 4 results.
+- [x] **5.4 Release v1.0.0.** CHANGELOG, a tag, and a GitHub release with the wheel and sdist built in CI.
+- [x] **5.5 Owner actions.** Things only the repository owner can do, listed with instructions: the CRSP run (3.6), Alpaca keys and enabling the schedule (4.6), optional PyPI publishing and GitHub Pages. See [docs/owner_actions.md](docs/owner_actions.md).
 
 ---
 

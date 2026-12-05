@@ -1,0 +1,57 @@
+# Owner actions
+
+Everything in the roadmap that code can do is done. These remaining steps need an account, credentials or a licence that only the repository owner can provide. Each is optional: the project is complete without them.
+
+## 1. Run the PCA study on survivorship-free data (roadmap 3.6)
+
+Yahoo has no history for a third of 2010's S&P 500 members, so the study can't trade companies that were later acquired or failed. CRSP keeps them, including their delisting returns, and the pipeline already loads it.
+
+1. Get WRDS access (usually through a university library).
+2. Export from WRDS, as CSV:
+   * **CRSP daily stock file** (`crsp.dsf`), 1999–2025, with `PERMNO, date, PRC, RET, VOL`, and if available `OPENPRC, TICKER, DLRET, DLSTDT`.
+   * **CRSP S&P 500 constituents** (`crsp.dsp500list`): `PERMNO` with membership start and end dates.
+3. Run the headline and the protocol's selected candidate on it, logging the trials:
+   ```bash
+   sarb pca --crsp-daily dsf.csv.gz --crsp-sp500 dsp500list.csv \
+            --variants paper_k15 var55_entry_volume_band05 \
+            --registry docs/trials.csv --label crsp --out docs/figures
+   ```
+4. Report it in the research note as a **robustness check of the existing conclusion**, not a new selection: the protocol's choice was made on Yahoo data and stays fixed. Note the data fingerprint, which `trials.csv` records.
+
+## 2. Turn on scheduled paper trading (roadmap 4.6)
+
+1. Create an Alpaca account and generate **paper** API keys. If the paper account lets you set the starting balance, use $1M ([why](live_trading.md#alpaca-paper-account)).
+2. In **Settings → Secrets and variables → Actions**:
+   * secrets `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY`;
+   * variable `PAPER_TRADING_BROKER` = `alpaca` (or leave it unset for the free `sim` broker, which needs no keys);
+   * variable `PAPER_TRADING_ENABLED` = `true`.
+3. Start it once by hand: **Actions → Paper trading → Run workflow**. Check the job summary, and that a `paper-trading-state` branch now exists with one commit.
+4. To pause, set the variable `SARB_KILL_SWITCH` to `1` (runs are recorded as blocked) or `PAPER_TRADING_ENABLED` to `false` (runs don't start).
+
+After a few weeks, `sarb live report` on the state branch gives the paper account's tracking error against the backtest, which would be worth adding to the README.
+
+## 3. Optional: publish the package to PyPI
+
+The release workflow already builds and checks the wheel and sdist for every `v*` tag. To also publish them:
+
+1. Check the name `stat-arb-research-pipeline` is free on PyPI, or choose another in `pyproject.toml`.
+2. On PyPI, add a **trusted publisher** for this repository, workflow `release.yml`, environment `pypi`.
+3. Add this job to [`.github/workflows/release.yml`](../.github/workflows/release.yml):
+   ```yaml
+     pypi:
+       needs: release
+       runs-on: ubuntu-latest
+       environment: pypi
+       permissions:
+         id-token: write
+       steps:
+         - uses: actions/download-artifact@v4
+           with:
+             name: dist
+             path: dist
+         - uses: pypa/gh-action-pypi-publish@release/v1
+   ```
+
+## 4. Optional: GitHub Pages
+
+To serve the research note and the submission page as web pages: **Settings → Pages → Deploy from a branch → `main` / root**. The submission page is then at `https://<owner>.github.io/Statistical-Arbitrage-pipeline/bridgewater_submission.html`. Only do this if you want the submission page public.
