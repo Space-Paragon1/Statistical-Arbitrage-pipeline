@@ -1,4 +1,4 @@
-"""Command-line interface: ``sarb {backtest,scan,portfolio,sweep,paper,pca}``.
+"""Command-line interface: ``sarb {backtest,scan,portfolio,sweep,paper,pca,pca-protocol,live}``.
 
 Every command accepts ``--prices-csv`` (a wide Date x ticker CSV) so results can be
 reproduced offline from a frozen dataset instead of a live Yahoo download.
@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Sequence
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -399,9 +400,19 @@ def cmd_paper(args: argparse.Namespace) -> int:
 PANEL_FILES = ("close", "open", "dollar_volume", "membership")
 
 
-def _load_pca_data(args: argparse.Namespace):
+def _frozen_data(panel_dir: str | Path, min_dollar_volume: float):
+    """A dataset written by ``sarb pca --save-panel``."""
     from sarb.data.ingest import PricePanel
-    from sarb.research.pca_study import assemble_data, build_sp500_data
+    from sarb.research.pca_study import assemble_data
+
+    d = Path(panel_dir)
+    frames = {f: pd.read_csv(d / f"{f}.csv.gz", index_col=0, parse_dates=True) for f in PANEL_FILES}
+    panel = PricePanel(frames["close"], frames["open"], frames["dollar_volume"])
+    return assemble_data(panel, frames["membership"].astype(bool), min_dollar_volume)
+
+
+def _load_pca_data(args: argparse.Namespace):
+    from sarb.research.pca_study import build_sp500_data
 
     if getattr(args, "crsp_daily", None):
         from sarb.research.pca_study import crsp_study_data
@@ -412,12 +423,7 @@ def _load_pca_data(args: argparse.Namespace):
             args.crsp_daily, args.crsp_sp500, args.min_dollar_volume, args.data_start, args.end
         )
     if args.panel_dir:
-        d = Path(args.panel_dir)
-        frames = {
-            f: pd.read_csv(d / f"{f}.csv.gz", index_col=0, parse_dates=True) for f in PANEL_FILES
-        }
-        panel = PricePanel(frames["close"], frames["open"], frames["dollar_volume"])
-        return assemble_data(panel, frames["membership"].astype(bool), args.min_dollar_volume)
+        return _frozen_data(args.panel_dir, args.min_dollar_volume)
     data = build_sp500_data(args.data_start, args.end, args.min_dollar_volume)
     if args.save_panel:
         from sarb.data.universe import sp500_membership
@@ -682,6 +688,177 @@ def _add_pca_data_args(p: argparse.ArgumentParser) -> None:
     g.add_argument("--crsp-sp500", default=None, help="WRDS CRSP S&P 500 constituents (CSV)")
 
 
+# --------------------------------------------------------------------------- live
+def _last_session(now: datetime) -> pd.Timestamp:
+    """The latest US session whose close (with a 15-minute margin) has passed."""
+    from sarb.live.alpaca import EASTERN
+
+    et = now.astimezone(EASTERN)
+    day = pd.Timestamp(et.date())
+    if et.hour * 60 + et.minute < 16 * 60 + 15:
+        day -= pd.Timedelta(days=1)
+    return day
+
+
+def _truncate(data, as_of: pd.Timestamp):
+    """The data a run after the close of ``as_of`` may use (no later rows)."""
+    from dataclasses import replace
+
+    p = data.panel
+    keep = p.close.index <= as_of
+    panel = replace(
+        p, close=p.close.loc[keep], open=p.open.loc[keep], dollar_volume=p.dollar_volume.loc[keep]
+    )
+    return replace(
+        data,
+        panel=panel,
+        membership=data.membership.loc[keep],
+        eligible=data.eligible.loc[keep],
+    )
+
+
+def _live_data(args: argparse.Namespace, as_of: pd.Timestamp, start: pd.Timestamp):
+    from sarb.research.pca_study import build_sp500_data
+
+    if args.panel_dir:
+        data = _frozen_data(args.panel_dir, args.min_dollar_volume)
+    else:
+        cache = None if args.no_cache else args.cache_dir
+        data = build_sp500_data(
+            f"{start:%Y-%m-%d}", f"{as_of:%Y-%m-%d}", args.min_dollar_volume, cache_dir=cache
+        )
+    data = _truncate(data, as_of)
+    if data.panel.close.empty:
+        raise SystemExit(f"No price data up to {as_of:%Y-%m-%d}")
+    return data
+
+
+def _live_job(args: argparse.Namespace):
+    from sarb.live.orders import RiskConfig
+    from sarb.live.pca_live import LiveJob
+
+    risk = RiskConfig(
+        max_gross=args.max_gross,
+        max_name_weight=args.max_name_weight,
+        max_order_notional=args.max_order,
+        max_turnover=args.max_turnover,
+        min_order_notional=args.min_order,
+    )
+    return LiveJob(
+        variant=args.variant,
+        broker=getattr(args, "broker", "dry-run"),
+        capital=args.capital,
+        cost_bps=args.cost_bps,
+        risk=risk,
+    )
+
+
+def _state_dir(args: argparse.Namespace) -> Path:
+    return Path(args.state_dir or f"state/{args.variant}")
+
+
+def cmd_live_run(args: argparse.Namespace) -> int:
+    from sarb.live.state import StateStore
+
+    job = _live_job(args)
+    now = datetime.now(timezone.utc)
+    as_of = pd.Timestamp(args.as_of) if args.as_of else _last_session(now)
+    broker = None
+    if job.broker == "alpaca":
+        from sarb.live.alpaca import AlpacaBroker, opg_window_open
+
+        if job.time_in_force == "opg" and not opg_window_open(now) and not args.ignore_window:
+            raise SystemExit(
+                "Alpaca accepts market-on-open orders from 7:00 pm to 9:28 am US Eastern; "
+                "run the job in that window (or pass --ignore-window)."
+            )
+        broker = AlpacaBroker.from_env(paper=not args.live, allow_live=args.live)
+    store = StateStore(_state_dir(args))
+    start = as_of - pd.Timedelta(days=args.history_days)
+    data = _live_data(args, as_of, start)
+    from sarb.live.pca_live import run_live
+
+    rec = run_live(job, data, store, broker=broker, now=now)
+    print(f"{rec['decision_date']}  {job.variant}  broker={job.broker}  status={rec['status']}")
+    if rec["status"] == "skipped":
+        print("  already decided; nothing to do")
+        return 0
+    gross = sum(abs(w) for w in rec["target_weights"].values())
+    print(
+        f"  eligible {rec['n_eligible']}  factors {rec['n_factors']}  "
+        f"long {rec['n_long']}  short {rec['n_short']}  target gross {gross:.2f}"
+    )
+    if rec["caught_up"]:
+        print(f"  stepped through missed days: {', '.join(rec['caught_up'])}")
+    notional = sum(o["quantity"] * o["price"] for o in rec["orders"] if o["quantity"] > 0)
+    print(
+        f"  equity ${rec['equity']:,.0f}  orders {len(rec['orders'])}  "
+        f"bought ${notional:,.0f}  held by band {len(rec['held_by_band'])}"
+    )
+    if rec["unmanaged_positions"]:
+        print(f"  left alone (no price in the universe): {sorted(rec['unmanaged_positions'])}")
+    if rec["status"] == "blocked":
+        for reason in rec["blocked_by"]:
+            print(f"  BLOCKED: {reason}")
+        return 2
+    for r in rec.get("rejected", []):
+        print(f"  REJECTED {r['ticker']}: {r['error']}")
+    print(f"  record: {store.runs_dir / (rec['decision_date'] + '.json')}")
+    return 1 if rec["status"] == "partial" else 0
+
+
+def cmd_live_report(args: argparse.Namespace) -> int:
+    from sarb.live.pca_live import live_report
+    from sarb.live.state import StateStore
+
+    store = StateStore(_state_dir(args))
+    runs = store.runs()
+    if not runs:
+        raise SystemExit(f"No run records in {store.runs_dir}")
+    first = pd.Timestamp(min(r["decision_date"] for r in runs))
+    as_of = pd.Timestamp(max(r["decision_date"] for r in runs))
+    start = first - pd.Timedelta(days=args.history_days)
+    report = live_report(store, _live_data(args, as_of, start), args.cost_bps)
+    for k, v in report.summary.items():
+        shown = f"{v:.4f}" if isinstance(v, float) else str(v)
+        print(f"{k:>24}  {shown}")
+    if args.markdown:
+        title = f"### Paper trading: {args.variant}\n\n"
+        with open(args.markdown, "a", encoding="utf-8") as fh:
+            fh.write(title + report.to_markdown())
+    if args.out:
+        from sarb.viz.charts import plot_live_tracking, save_figure
+
+        out = Path(args.out)
+        fig = plot_live_tracking(report.daily, f"{args.variant}: paper account vs backtest")
+        save_figure(fig, out / f"live_{args.variant}_tracking.png")
+        report.daily.to_csv(out / f"live_{args.variant}_daily.csv")
+        print(f"Figures written to {out}/")
+    return 0
+
+
+def _add_live_args(p: argparse.ArgumentParser) -> None:
+    from sarb.live.pca_live import DEFAULT_VARIANT
+    from sarb.research.pca_study import ALL_VARIANTS
+
+    p.add_argument("--variant", choices=list(ALL_VARIANTS), default=DEFAULT_VARIANT)
+    p.add_argument("--state-dir", default=None, help="default: state/<variant>")
+    p.add_argument("--capital", type=float, default=1_000_000.0, help="dry-run and sim capital")
+    p.add_argument("--cost-bps", type=float, default=5.0, help="sim fills and the report")
+    p.add_argument("--history-days", type=int, default=600, help="calendar days of history")
+    g = p.add_argument_group("data")
+    g.add_argument("--min-dollar-volume", type=float, default=5e6)
+    g.add_argument("--panel-dir", default=None, help="frozen dataset instead of a download")
+    g.add_argument("--cache-dir", default="data/cache")
+    g.add_argument("--no-cache", action="store_true")
+    r = p.add_argument_group("risk limits")
+    r.add_argument("--max-gross", type=float, default=1.0)
+    r.add_argument("--max-name-weight", type=float, default=0.05)
+    r.add_argument("--max-order", type=float, default=0.05, help="largest order / equity")
+    r.add_argument("--max-turnover", type=float, default=1.0, help="per run, / equity")
+    r.add_argument("--min-order", type=float, default=50.0, help="dollars")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="sarb", description="Statistical arbitrage research CLI")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -793,6 +970,23 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--label", default="pca_protocol", help="prefix for output files")
     pr.add_argument("--out", default="reports/figures", help="output directory ('' to skip)")
     pr.set_defaults(func=cmd_pca_protocol)
+
+    lv = sub.add_parser("live", help="the daily PCA paper-trading job (docs/live_trading.md)")
+    lsub = lv.add_subparsers(dest="live_command", required=True)
+    lr = lsub.add_parser("run", help="decide after the close and send market-on-open orders")
+    _add_live_args(lr)
+    lr.add_argument("--broker", choices=["dry-run", "sim", "alpaca"], default="dry-run")
+    lr.add_argument("--as-of", default=None, help="decision date (default: last closed session)")
+    lr.add_argument(
+        "--live", action="store_true", help="Alpaca's LIVE endpoint (real money); default paper"
+    )
+    lr.add_argument("--ignore-window", action="store_true", help="send outside Alpaca's opg window")
+    lr.set_defaults(func=cmd_live_run)
+    lp = lsub.add_parser("report", help="paper P&L against the backtest, and tracking error")
+    _add_live_args(lp)
+    lp.add_argument("--markdown", default=None, help="append a markdown table to this file")
+    lp.add_argument("--out", default="", help="directory for a chart and daily CSV")
+    lp.set_defaults(func=cmd_live_report)
     return p
 
 

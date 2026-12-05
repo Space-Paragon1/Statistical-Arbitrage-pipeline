@@ -1,0 +1,100 @@
+name: Paper trading
+
+# The daily PCA job (docs/live_trading.md). Off until the repository variable
+# PAPER_TRADING_ENABLED is "true"; a manual run (workflow_dispatch) always works.
+#
+# 00:30 UTC Tuesday to Saturday is 7:30 pm (EST) or 8:30 pm (EDT), Monday to
+# Friday: after the close, and inside the 7:00 pm to 9:28 am window in which
+# Alpaca accepts market-on-open orders. Holidays need no special case: the
+# latest session is already decided, so the run does nothing.
+#
+# State and run records live on the paper-trading-state branch, one commit per
+# run, so the track record is versioned and auditable.
+
+on:
+  schedule:
+    - cron: "30 0 * * 2-6"
+  workflow_dispatch:
+    inputs:
+      broker:
+        description: Broker
+        type: choice
+        options: [sim, dry-run, alpaca]
+        default: sim
+
+concurrency:
+  group: paper-trading
+  cancel-in-progress: false
+
+permissions:
+  contents: write  # push run records to the state branch
+
+env:
+  STATE_BRANCH: paper-trading-state
+
+jobs:
+  trade:
+    if: github.event_name == 'workflow_dispatch' || vars.PAPER_TRADING_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BROKER: ${{ inputs.broker || vars.PAPER_TRADING_BROKER || 'sim' }}
+      VARIANT: ${{ vars.PAPER_TRADING_VARIANT || 'var55_entry_volume_band05' }}
+      SARB_KILL_SWITCH: ${{ vars.SARB_KILL_SWITCH }}
+      ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
+      ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY }}
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install ".[viz]"
+
+      - name: Restore state
+        run: |
+          if git fetch --depth=1 origin "$STATE_BRANCH"; then
+            git worktree add --detach state-repo FETCH_HEAD
+          else
+            echo "No $STATE_BRANCH branch yet: starting flat."
+            git init -q state-repo
+          fi
+          echo "STATE_DIR=state-repo/$BROKER/$VARIANT" >> "$GITHUB_ENV"
+
+      - name: Decide and send orders
+        run: sarb live run --broker "$BROKER" --variant "$VARIANT" --state-dir "$STATE_DIR"
+
+      - name: Report
+        if: always()
+        run: |
+          sarb live report --variant "$VARIANT" --state-dir "$STATE_DIR" \
+            --markdown "$GITHUB_STEP_SUMMARY" --out reports/live \
+            || echo "No completed runs to report yet." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save state
+        if: always()
+        working-directory: state-repo
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing new to save."
+            exit 0
+          fi
+          git commit -q -m "Paper trading: $BROKER $VARIANT, run ${{ github.run_id }}"
+          git push -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:"refs/heads/$STATE_BRANCH"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-trading-${{ github.run_id }}
+          path: reports/live/
+          if-no-files-found: ignore
+          retention-days: 90

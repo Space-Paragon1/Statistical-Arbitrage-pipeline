@@ -30,6 +30,7 @@ dependencies = [
   "statsmodels>=0.14",
   "yfinance>=0.2.40",
   "lxml>=4.9",  # pandas.read_html, for the point-in-time S&P 500 universe
+  "tzdata",  # US Eastern time for the live job, also where the OS has no zone database
 ]
 
 [project.optional-dependencies]

@@ -13,6 +13,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
+from matplotlib.ticker import PercentFormatter
 
 STRATEGY = "#1f4e79"
 BENCH = "#9a9a9a"
@@ -370,6 +371,23 @@ def plot_capacity(table: pd.DataFrame, title: str) -> Figure:
     _style(ax, title, "Annualised net Sharpe")
     ax.set_xlabel("Capital deployed")
     ax.legend(frameon=False, fontsize=9)
+    fig.tight_layout()
+    return fig
+
+
+def plot_live_tracking(daily: pd.DataFrame, title: str) -> Figure:
+    """Cumulative realised (paper account) against predicted (backtest) return."""
+    fig = Figure(figsize=(10, 4.4))
+    ax = fig.subplots()
+    for i, c in enumerate(["predicted", "realised"]):
+        if c in daily and daily[c].notna().any():
+            cum = (1 + daily[c].fillna(0.0)).cumprod() - 1
+            ax.plot(cum.index, cum.to_numpy(), color=SERIES[i], linewidth=2, label=c)
+    ax.axhline(0, color="black", linewidth=0.7)
+    ax.yaxis.set_major_formatter(PercentFormatter(1.0))
+    _style(ax, title, "Cumulative net return")
+    ax.legend(frameon=False, fontsize=9)
+    fig.autofmt_xdate()
     fig.tight_layout()
     return fig
 

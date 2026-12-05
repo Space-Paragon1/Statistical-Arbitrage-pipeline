@@ -48,3 +48,6 @@ data/cache/
 .coverage
 coverage.xml
 htmlcov/
+
+# Live job state (the scheduled workflow keeps its own on the paper-trading-state branch)
+state/

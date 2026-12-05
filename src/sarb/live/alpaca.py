@@ -28,6 +28,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -37,6 +38,7 @@ PAPER_URL = "https://paper-api.alpaca.markets"
 LIVE_URL = "https://api.alpaca.markets"
 KEY_ENV = "ALPACA_API_KEY_ID"
 SECRET_ENV = "ALPACA_API_SECRET_KEY"
+EASTERN = ZoneInfo("America/New_York")
 
 Transport = Callable[[str, str, Mapping[str, str], Any], tuple[int, Any]]
 
@@ -68,6 +70,19 @@ def urllib_transport(
         except json.JSONDecodeError:
             payload = raw.decode(errors="replace")
         return err.code, payload
+
+
+def opg_window_open(now: datetime) -> bool:
+    """Whether Alpaca accepts market-on-open (``opg``) orders at ``now``.
+
+    The window runs from 7:00 pm to 9:28 am US Eastern; orders sent between
+    9:28 am and 7:00 pm are rejected. ``now`` must be timezone-aware.
+    """
+    if now.tzinfo is None:
+        raise ValueError("now must be timezone-aware")
+    et = now.astimezone(EASTERN)
+    minutes = et.hour * 60 + et.minute
+    return minutes >= 19 * 60 or minutes < 9 * 60 + 28
 
 
 def to_alpaca_symbol(ticker: str) -> str:

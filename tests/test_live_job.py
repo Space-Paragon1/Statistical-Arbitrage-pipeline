@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sarb.live.alpaca import AlpacaBroker
+from sarb.live.alpaca import AlpacaBroker, AlpacaError
 from sarb.live.orders import RiskConfig
 from sarb.live.pca_live import LiveJob, client_order_id, live_report, run_live
 from sarb.live.state import StateStore
@@ -198,3 +198,41 @@ def test_job_validation_and_ids():
     cid = client_order_id(pd.Timestamp("2025-01-02"), "BRK-B", "flip-close")
     assert cid == "sarb-20250102-BRK-B-flip-close"
     assert len(client_order_id(pd.Timestamp("2025-01-02"), "X" * 60, "open")) == 48
+
+
+class PickyAlpaca(FakeAlpaca):
+    """Refuses to short S03 (403) and has an outage on S08 when asked to."""
+
+    def __init__(self, outage: bool = False) -> None:
+        super().__init__()
+        self.outage = outage
+
+    def __call__(self, method, url, headers, body):
+        if method == "POST" and body.get("symbol") == "S03":
+            return 403, {"message": "asset S03 is not shortable"}
+        if method == "POST" and self.outage and body.get("symbol") == "S08":
+            return 503, {"message": "service unavailable"}
+        return super().__call__(method, url, headers, body)
+
+
+def test_a_refused_order_is_recorded_and_the_rest_are_sent(data, tmp_path):
+    d = data.panel.close.index[205]
+    broker = AlpacaBroker("k", "s", transport=PickyAlpaca())
+    store = StateStore(tmp_path)
+    rec = run_live(job("alpaca"), upto(data, d), store, broker=broker, now=NOW)
+    tickers = [o["ticker"] for o in rec["orders"]]
+    assert {"S03", "S08"} <= set(tickers)  # the scenarios need orders in both
+    assert rec["status"] == "partial"
+    assert [r["ticker"] for r in rec["rejected"]] == ["S03"]
+    assert "not shortable" in rec["rejected"][0]["error"]
+    assert len(rec["broker_responses"]) == len(rec["orders"]) - 1
+    assert store.last_decision_date(job().config_hash) == rec["decision_date"]
+
+
+def test_a_broker_outage_stops_the_run_without_saving(data, tmp_path):
+    d = data.panel.close.index[205]
+    broker = AlpacaBroker("k", "s", transport=PickyAlpaca(outage=True))
+    store = StateStore(tmp_path)
+    with pytest.raises(AlpacaError, match="503"):
+        run_live(job("alpaca"), upto(data, d), store, broker=broker, now=NOW)
+    assert store.last_decision_date(job().config_hash) is None and store.runs() == []

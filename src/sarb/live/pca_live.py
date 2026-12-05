@@ -15,7 +15,9 @@ One run, after the close of trading day ``t``:
    nothing is sent and the state is not advanced, so the day can be rerun once
    the problem is fixed.
 5. **Send** market-on-open orders (or, in ``dry-run``, send nothing), write a
-   run record, then save the state.
+   run record, then save the state. An order the broker refuses (a stock that
+   cannot be shorted, say) is recorded and the rest are sent; the run's status
+   is then ``partial``.
 
 Brokers:
 
@@ -46,6 +48,7 @@ import numpy as np
 import pandas as pd
 
 from sarb.backtest.engine import backtest_targets
+from sarb.live.alpaca import AlpacaError
 from sarb.live.broker import BaseBroker, Order
 from sarb.live.orders import PlannedOrder, RiskConfig, check_risk, plan_orders, target_shares
 from sarb.live.paper_broker import PaperBroker
@@ -55,6 +58,7 @@ from sarb.research.registry import config_hash
 from sarb.strategy.pca_residual import PCAConfig, PCAState, pca_live_decision
 
 BROKERS = ("dry-run", "sim", "alpaca")
+DONE = ("planned", "submitted", "partial")  # statuses of runs that advanced the state
 DEFAULT_VARIANT = "var55_entry_volume_band05"  # the v0.4 protocol's selection
 RECORD_VERSION = 1
 
@@ -68,7 +72,7 @@ def client_order_id(date: pd.Timestamp, ticker: str, reason: str) -> str:
 class LiveJob:
     variant: str = DEFAULT_VARIANT
     broker: str = "dry-run"
-    capital: float = 100_000.0  # dry-run sizing; the sim's starting cash
+    capital: float = 1_000_000.0  # dry-run sizing; the sim's starting cash
     cost_bps: float = 5.0  # sim fills pay this per side; the report predicts with it
     risk: RiskConfig = field(default_factory=RiskConfig)
     time_in_force: str = "opg"
@@ -160,7 +164,7 @@ def _json_series(s: pd.Series) -> dict[str, float]:
 
 def _virtual_book(store: StateStore) -> dict[str, float]:
     for rec in reversed(store.runs()):
-        if rec.get("status") in ("planned", "submitted"):
+        if rec.get("status") in DONE:
             return {k: float(v) for k, v in rec.get("target_shares", {}).items()}
     return {}
 
@@ -295,10 +299,21 @@ def run_live(
         record["status"] = "submitted"
     else:
         assert broker is not None
+        rejected = []
         for o in sent:
-            broker.submit_order(o)
+            try:
+                broker.submit_order(o)
+            except AlpacaError as err:
+                if err.status >= 500:  # transient: stop; a rerun re-sends safely
+                    raise
+                # The broker refused this order (not shortable, buying power, ...):
+                # record it and send the rest. Tomorrow's run nets against what filled.
+                rejected.append(
+                    {"ticker": o.ticker, "client_order_id": o.client_order_id, "error": str(err)}
+                )
         record["broker_responses"] = list(getattr(broker, "submitted", []))
-        record["status"] = "submitted"
+        record["rejected"] = rejected
+        record["status"] = "partial" if rejected else "submitted"
     store.write_run(record["decision_date"], record)
     store.save(chash, record["decision_date"], {"variant": job.variant, "pca": state.to_dict()})
     return record
@@ -341,7 +356,7 @@ def live_report(store: StateStore, data: StudyData, cost_bps: float = 5.0) -> Li
     skipped small orders, real fills and real costs.
     """
     all_runs = store.runs()
-    runs = [r for r in all_runs if r.get("status") in ("planned", "submitted")]
+    runs = [r for r in all_runs if r.get("status") in DONE]
     if not runs:
         raise ValueError(f"no completed runs in {store.root}")
     dates = pd.DatetimeIndex([pd.Timestamp(r["decision_date"]) for r in runs])
