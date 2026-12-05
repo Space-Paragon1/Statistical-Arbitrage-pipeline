@@ -9,6 +9,7 @@
 ### Changed
 
 * The submission page's pairs table and KO/PEP charts now come from the README's setup (2015–2024, out of sample 2022–2024) and the same `sarb backtest` run, replacing numbers from an older run on 2018–2025 (roadmap 6.2). KO/PEP is −0.49 [−1.61, 0.75] in both places.
+* The README and submission page say the simulated account's 0.99998 tracking correlation comes from tests on synthetic data, and the README lists the live universe's fixed index membership (after 2026-08-10) as a limitation.
 
 ### Fixed
 
