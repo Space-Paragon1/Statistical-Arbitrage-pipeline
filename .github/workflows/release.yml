@@ -47,9 +47,8 @@ jobs:
           path: dist/
 
       - name: Release notes from the CHANGELOG
-        run: |
-          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{p = index($0, "## " v ":") == 1} p' CHANGELOG.md > notes.md
-          test -s notes.md || { echo "No CHANGELOG section for ${GITHUB_REF_NAME#v}"; exit 1; }
+        # The version's section, with relative links made absolute at this tag.
+        run: python .github/release_notes.py "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" > notes.md
 
       - name: Create the GitHub release
         env:
