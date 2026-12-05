@@ -39,3 +39,11 @@ jobs:
           cache: pip
       - run: pip install -e ".[dev]"
       - run: pytest --cov --cov-report=term --cov-fail-under=85
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t sarb:ci .
+      - run: docker run --rm sarb:ci --version
+      - run: docker run --rm sarb:ci live run --help
