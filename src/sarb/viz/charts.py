@@ -31,6 +31,14 @@ def _style(ax, title: str | None = None, ylabel: str | None = None) -> None:
         ax.spines[side].set_visible(False)
 
 
+def _percent_axis(ax) -> None:
+    """Label the y axis in percent, with as many decimals as the axis range needs.
+
+    A fixed ``f"{v:.0%}"`` labels ticks at -2.5% and -7.5% as "-2%" and "-8%".
+    """
+    ax.yaxis.set_major_formatter(PercentFormatter(1.0, decimals=None))
+
+
 def plot_equity_curve(
     equity: pd.Series,
     title: str = "Equity Curve",
@@ -57,7 +65,7 @@ def plot_drawdown(equity: pd.Series, title: str = "Drawdown") -> Figure:
     ax = fig.subplots()
     ax.fill_between(dd.index, dd.to_numpy(), 0, alpha=0.45, color=LOSS, linewidth=0)
     _style(ax, title, "Drawdown")
-    ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
+    _percent_axis(ax)
     fig.tight_layout()
     return fig
 
@@ -191,7 +199,7 @@ def plot_tearsheet(
     _style(ax_eq, title, "Growth of $1" + (" (log)" if log_scale else ""))
 
     ax_dd.fill_between(dd.index, dd.to_numpy(), 0, color=LOSS, alpha=0.45, linewidth=0)
-    ax_dd.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
+    _percent_axis(ax_dd)
     _style(ax_dd, None, "Drawdown")
 
     ax_sr.plot(roll_sr.index, roll_sr.to_numpy(), color=STRATEGY, linewidth=0.9)
@@ -384,7 +392,7 @@ def plot_live_tracking(daily: pd.DataFrame, title: str) -> Figure:
             cum = (1 + daily[c].fillna(0.0)).cumprod() - 1
             ax.plot(cum.index, cum.to_numpy(), color=SERIES[i], linewidth=2, label=c)
     ax.axhline(0, color="black", linewidth=0.7)
-    ax.yaxis.set_major_formatter(PercentFormatter(1.0))
+    _percent_axis(ax)
     _style(ax, title, "Cumulative net return")
     ax.legend(frameon=False, fontsize=9)
     fig.autofmt_xdate()
@@ -440,7 +448,7 @@ def plot_scaled_cumulative(
         )
         ends[n] = float(cum.iloc[-1])
     ax.axhline(0, color="black", linewidth=0.6)
-    ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
+    _percent_axis(ax)
     _style(ax, title, f"Sum of daily returns, {target_vol:.0%}-vol book")
     first, last = next(iter(series.values())).index[[0, -1]]
     ax.set_xlim(right=last + (last - first) * 0.2)

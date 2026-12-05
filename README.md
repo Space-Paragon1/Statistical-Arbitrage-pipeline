@@ -151,7 +151,7 @@ Reproduce everything above with `make results` (downloads once, then caches unde
 4. It sends market-on-open orders, the fill the backtest's `next_open` execution assumes, through a dry run, a local simulated account or **Alpaca's paper API**.
 5. It records everything and saves the state atomically.
 
-`sarb live report` then compares the account's P&L with what the backtest engine predicts for the same targets, and reports the tracking error. A GitHub Actions workflow runs the job every trading evening (off until enabled) and commits each run to a `paper-trading-state` branch. A Dockerfile packages it.
+`sarb live report` then compares the account's P&L with what the backtest engine predicts for the same targets, and reports the tracking error. A GitHub Actions workflow runs the job every trading evening and commits each run to a `paper-trading-state` branch. In this repository it has run on the simulated broker since 4 December 2026, so a forward track record is building there; in a fork it is off until enabled. A Dockerfile packages it.
 
 ```bash
 sarb live run --broker sim         # or dry-run (default), or alpaca with paper keys
@@ -187,7 +187,7 @@ Every guarantee below is enforced in code **and** checked by a named test.
 | **Real shrinkage** | Exact Ledoit-Wolf (2004) estimator, no sklearn dependency | `test_ledoit_wolf_matches_sklearn` (to 1e-10) |
 | **Risk controls that work** | Drawdown breaker on *current* drawdown with re-arming; daily gross-exposure cap | `test_drawdown_breaker_rearms`, `test_gross_exposure_cap` |
 
-218 tests, 94% branch coverage, about 35 s, all on synthetic data with no network. CI runs ruff, mypy and pytest on Python 3.10–3.13 and builds the Docker image.
+219 tests, 94% branch coverage, about 35 s, all on synthetic data with no network. CI runs ruff, mypy and pytest on Python 3.10–3.13 and builds the Docker image.
 
 ---
 
@@ -331,7 +331,7 @@ src/sarb/
 │   └── broker.py, paper_broker.py, runner.py   # broker interface, paper broker, pairs runner
 └── viz/                      # tearsheet, spread/z-score, heatmap (object-oriented matplotlib)
 
-tests/                        # 218 tests, all synthetic data, no network
+tests/                        # 219 tests, all synthetic data, no network
 notebooks/01_eda_pairs.ipynb  # guided walkthrough, including why naive ADF over-rejects
 scripts/make_readme_figures.py
 ```

@@ -78,8 +78,10 @@ Runbook: [docs/live_trading.md](docs/live_trading.md). On synthetic data the sim
 
 v1.0 shows the live path works on synthetic data. Phase 6 runs it forward in time, on market data nobody has seen, and fixes the one inconsistency left in the presentation.
 
-- [ ] **6.1 Start the paper track record.** Turn on the scheduled workflow with the `sim` broker (no keys needed) and start it with one manual run, so a forward record builds up on the `paper-trading-state` branch every trading day. Switching to Alpaca later (4.6) changes only the broker.
-- [ ] **6.2 One set of pairs numbers.** The submission page quotes KO/PEP from an older setup (2018–2025, out of sample from November 2022) while the README uses 2015–2024 with 2022–2024 out of sample. Regenerate the page's pairs table and charts with the README's setup and the same command (`sarb backtest`), so every number has one source.
+- [x] **6.1 Start the paper track record.** Turn on the scheduled workflow with the `sim` broker (no keys needed) and start it with one manual run, so a forward record builds up on the `paper-trading-state` branch every trading day. Switching to Alpaca later (4.6) changes only the broker.
+  Started 2026-12-04 ([run 47469744155](https://github.com/Space-Paragon1/Statistical-Arbitrage-pipeline/actions/runs/47469744155)): 491 eligible names, 55 long and 55 short, 111 orders on a $1M simulated account, filling at the next open.
+- [x] **6.2 One set of pairs numbers.** The submission page quotes KO/PEP from an older setup (2018–2025, out of sample from November 2022) while the README uses 2015–2024 with 2022–2024 out of sample. Regenerate the page's pairs table and charts with the README's setup and the same command (`sarb backtest`), so every number has one source.
+  KO/PEP is now −0.49 [−1.61, 0.75] everywhere; on the README's setup it is the only one of the three pairs that passes the cointegration test, and the only one that loses money. Regenerating the charts found percent axes that rounded −2.5% to "−2%"; fixed, with a test.
 - [ ] **6.3 First month of paper trading.** After about 20 runs: the paper account's return against the backtest's prediction for the same targets, the tracking error, and anything that went wrong (blocked runs, failed downloads, late schedules). A section in the research note and the README, and release v1.1.0. This needs calendar time, not code.
 
 ---

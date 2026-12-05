@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 from matplotlib.figure import Figure
 
 from sarb.viz.charts import (
@@ -10,6 +11,7 @@ from sarb.viz.charts import (
     plot_equity_curve,
     plot_rolling_beta,
     plot_spread,
+    plot_tearsheet,
     plot_zscore,
     save_figure,
 )
@@ -68,3 +70,18 @@ def test_save_figure(tmp_path, synthetic_prices):
     path = str(tmp_path / "test.png")
     save_figure(fig, path)
     assert (tmp_path / "test.png").exists()
+
+
+def test_tearsheet_drawdown_labels_keep_half_percents():
+    # A fixed "{:.0%}" format labelled ticks at -2.5% and -7.5% as "-2%" and "-8%".
+    r = pd.Series(
+        np.r_[np.full(60, 0.001), np.full(110, -0.001), np.full(60, 0.001)],
+        index=pd.bdate_range("2022-01-03", periods=230),
+    )
+    ax_dd = plot_tearsheet(r).axes[1]
+    assert ax_dd.get_ylabel() == "Drawdown"
+    ticks = [-0.1, -0.075, -0.05, -0.025, 0.0]
+    ax_dd.set_yticks(ticks)
+    labels = ax_dd.yaxis.get_major_formatter().format_ticks(ticks)
+    parsed = [float(s.replace("\N{MINUS SIGN}", "-").rstrip("%")) / 100 for s in labels]
+    assert parsed == pytest.approx(ticks)

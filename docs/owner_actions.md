@@ -18,17 +18,18 @@ Yahoo has no history for a third of 2010's S&P 500 members, so the study can't t
    ```
 4. Report it in the research note as a **robustness check of the existing conclusion**, not a new selection: the protocol's choice was made on Yahoo data and stays fixed. Note the data fingerprint, which `trials.csv` records.
 
-## 2. Turn on scheduled paper trading (roadmap 4.6)
+## 2. Move scheduled paper trading to Alpaca (roadmap 4.6)
+
+The schedule is already on, with the free `sim` broker: it has run every trading evening since 4 December 2026 (roadmap 6.1), and the record is on the `paper-trading-state` branch under `sim/`. Moving it to a real broker's paper account needs keys:
 
 1. Create an Alpaca account and generate **paper** API keys. If the paper account lets you set the starting balance, use $1M ([why](live_trading.md#alpaca-paper-account)).
 2. In **Settings → Secrets and variables → Actions**:
    * secrets `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY`;
-   * variable `PAPER_TRADING_BROKER` = `alpaca` (or leave it unset for the free `sim` broker, which needs no keys);
-   * variable `PAPER_TRADING_ENABLED` = `true`.
-3. Start it once by hand: **Actions → Paper trading → Run workflow**. Check the job summary, and that a `paper-trading-state` branch now exists with one commit.
+   * variable `PAPER_TRADING_BROKER` = `alpaca`.
+3. Start it once by hand: **Actions → Paper trading → Run workflow**, broker `alpaca`. Check the job summary, and that the state branch now has an `alpaca/` directory. The scheduled runs then use Alpaca; the `sim` record stops but stays on the branch.
 4. To pause, set the variable `SARB_KILL_SWITCH` to `1` (runs are recorded as blocked) or `PAPER_TRADING_ENABLED` to `false` (runs don't start).
 
-After a few weeks, `sarb live report` on the state branch gives the paper account's tracking error against the backtest, which would be worth adding to the README.
+After about 20 runs, `sarb live report` on the state branch gives the paper account's tracking error against the backtest. Writing that up is roadmap 6.3.
 
 ## 3. Optional: publish the package to PyPI
 

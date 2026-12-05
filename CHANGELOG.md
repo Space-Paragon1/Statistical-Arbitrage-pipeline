@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased (v1.1: a forward track record)
+
+### Paper trading
+
+* The scheduled paper-trading workflow is on in this repository, with the `sim` broker (roadmap 6.1). The first run decided 2026-12-04: 491 eligible names, 15 factors, 55 long and 55 short, 111 orders on a $1M account. Each trading evening adds one commit to the `paper-trading-state` branch.
+
+### Changed
+
+* The submission page's pairs table and KO/PEP charts now come from the README's setup (2015–2024, out of sample 2022–2024) and the same `sarb backtest` run, replacing numbers from an older run on 2018–2025 (roadmap 6.2). KO/PEP is −0.49 [−1.61, 0.75] in both places.
+
+### Fixed
+
+* Percent axes on the tearsheet's drawdown panel, the drawdown chart and the scaled cumulative chart rounded labels to whole percents, so ticks at −2.5% and −7.5% read "−2%" and "−8%". They now keep the decimals the axis range needs (`test_tearsheet_drawdown_labels_keep_half_percents`). The KO/PEP and portfolio figures are regenerated; their numbers are unchanged.
+
 ## 1.0.0: complete
 
 Every item on the [roadmap](ROADMAP.md) is done. The steps that remain need an account or a licence and are listed in [docs/owner_actions.md](docs/owner_actions.md).

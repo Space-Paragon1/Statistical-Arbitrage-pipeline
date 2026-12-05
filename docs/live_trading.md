@@ -58,7 +58,7 @@ The paper endpoint is the default. The live endpoint (real money) is refused unl
 
 [`.github/workflows/paper-trading.yml`](../.github/workflows/paper-trading.yml) runs at 00:30 UTC Tuesday to Saturday, which is 7:30 pm (EST) or 8:30 pm (EDT) Monday to Friday. Holidays need no special case: the latest session is already decided, so the run does nothing.
 
-It is off until you enable it. In the repository's **Settings → Secrets and variables → Actions**:
+It is off until you enable it. (In this repository it has been on, with the `sim` broker, since 4 December 2026.) In the repository's **Settings → Secrets and variables → Actions**:
 
 | Kind | Name | Value |
 |---|---|---|
