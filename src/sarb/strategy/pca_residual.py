@@ -39,11 +39,19 @@ Extensions, all off by default:
 Timing: everything in row ``t`` of the output uses returns up to and including
 close ``t``. Weights are *targets decided at close t*; the engine's
 ``backtest_targets`` decides when they execute.
+
+One signal path: the backtest (:func:`pca_residual_signals`) and the live job
+(:func:`pca_live_decision`) both advance an explicit :class:`PCAState` with
+:func:`pca_step`, one decision at a time. The state round-trips through JSON
+exactly, so a live job that saves and reloads it every day makes the same
+decisions as the backtest (``tests/test_pca_live.py``).
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -224,10 +232,202 @@ def volume_multiplier(
 
     Any volume proxy proportional to share volume within the window works (e.g.
     dollar volume / adjusted close): the scale cancels in the ratio.
+
+    Each day's average is summed from its own window in a fixed order, so the
+    value depends only on that window, not on where the series starts. (A
+    running rolling sum carries rounding from the start of the series, which
+    would make a live job with a short history differ from the backtest in
+    the last bits.)
     """
-    v = volume.where(volume > 0)
-    avg = v.rolling(window, min_periods=1).mean()
-    return (avg / v).clip(lo, hi).fillna(1.0)
+    v = volume.where(volume > 0).to_numpy(dtype=float)
+    total = np.zeros_like(v)
+    count = np.zeros_like(v)
+    for lag in range(min(window, len(v))):
+        part = v[: len(v) - lag]
+        ok = np.isfinite(part)
+        total[lag:] += np.where(ok, part, 0.0)
+        count[lag:] += ok
+    with np.errstate(invalid="ignore", divide="ignore"):
+        ratio = np.where(count > 0, total / np.maximum(count, 1), np.nan) / v
+    out = pd.DataFrame(ratio, index=volume.index, columns=volume.columns)
+    return out.clip(lo, hi).fillna(1.0)
+
+
+@dataclass
+class PCAState:
+    """Everything the daily rule carries from one decision to the next.
+
+    ``positions`` holds +1 / -1 / 0 per ticker (long, short or flat residual).
+    In ``hedge_mode="entry"``, ``legs`` holds each open position's frozen
+    stock-leg dollars and row ``i`` of ``hedges`` its frozen factor hedge; both
+    stay zero in daily mode.
+    """
+
+    tickers: list[str]
+    positions: np.ndarray
+    legs: np.ndarray
+    hedges: np.ndarray
+
+    def __post_init__(self) -> None:
+        n = len(self.tickers)
+        if len(set(self.tickers)) != n:
+            raise ValueError("state tickers must be unique")
+        if self.positions.shape != (n,) or self.legs.shape != (n,):
+            raise ValueError("positions and legs must have one entry per ticker")
+        if self.hedges.shape != (n, n):
+            raise ValueError("hedges must be tickers x tickers")
+
+    @classmethod
+    def flat(cls, tickers: Sequence[str]) -> PCAState:
+        n = len(tickers)
+        return cls(list(tickers), np.zeros(n), np.zeros(n), np.zeros((n, n)))
+
+    def reindex(self, tickers: Sequence[str]) -> PCAState:
+        """The same state over another universe.
+
+        Names in both keep their values; new names start flat. A dropped name
+        has no data, so it would not be eligible and its position would close
+        that day anyway; its entries are discarded.
+        """
+        tickers = list(tickers)
+        if tickers == self.tickers:
+            return self
+        new = PCAState.flat(tickers)
+        old_pos = {t: i for i, t in enumerate(self.tickers)}
+        keep = [(i, old_pos[t]) for i, t in enumerate(tickers) if t in old_pos]
+        if keep:
+            dst = np.array([k[0] for k in keep])
+            src = np.array([k[1] for k in keep])
+            new.positions[dst] = self.positions[src]
+            new.legs[dst] = self.legs[src]
+            new.hedges[np.ix_(dst, dst)] = self.hedges[np.ix_(src, src)]
+        return new
+
+    def to_dict(self) -> dict[str, Any]:
+        """A sparse, JSON-ready form; floats round-trip exactly through ``json``."""
+        t = self.tickers
+        hedges: dict[str, dict[str, float]] = {}
+        for i in np.flatnonzero(np.any(self.hedges != 0, axis=1)):
+            row = self.hedges[i]
+            hedges[t[i]] = {t[j]: float(row[j]) for j in np.flatnonzero(row)}
+        return {
+            "tickers": list(t),
+            "positions": {t[i]: float(self.positions[i]) for i in np.flatnonzero(self.positions)},
+            "legs": {t[i]: float(self.legs[i]) for i in np.flatnonzero(self.legs)},
+            "hedges": hedges,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> PCAState:
+        st = cls.flat(data["tickers"])
+        at = {t: i for i, t in enumerate(st.tickers)}
+        for name, v in data.get("positions", {}).items():
+            st.positions[at[name]] = v
+        for name, v in data.get("legs", {}).items():
+            st.legs[at[name]] = v
+        for row, cols in data.get("hedges", {}).items():
+            for col, v in cols.items():
+                st.hedges[at[row], at[col]] = v
+        return st
+
+
+@dataclass(frozen=True)
+class StepOutput:
+    """One decision, over ``state.tickers``."""
+
+    weights: np.ndarray  # target asset weights including factor hedges
+    s: np.ndarray  # NaN where the stock was not fitted
+    kappa: np.ndarray
+    n_factors: int
+    n_eligible: int
+
+
+def pca_step(
+    state: PCAState,
+    window: np.ndarray,
+    eligible: np.ndarray,
+    cfg: PCAConfig,
+    resid: np.ndarray | None = None,
+) -> StepOutput:
+    """Advance ``state`` by one decision, in place.
+
+    ``window`` is the ``corr_window x N`` block of returns ending at the decision
+    close, with columns in ``state.tickers`` order; ``eligible`` is the ``(N,)``
+    mask of stocks that may be held (it must already require a complete
+    window); ``resid`` is the ``resid_window x N`` block of volume-adjusted
+    returns, or None.
+    """
+    n = len(state.tickers)
+    if window.shape != (cfg.corr_window, n) or eligible.shape != (n,):
+        raise ValueError("window must be corr_window x N and eligible (N,), N = len(tickers)")
+    prev, legs, hedges = state.positions, state.legs, state.hedges
+    names = np.flatnonzero(eligible)
+    pos = np.zeros(n)  # anything not refitted today is closed
+    weights = np.zeros(n)
+    s_out = np.full(n, np.nan)
+    k_out = np.full(n, np.nan)
+    fit = None
+    if len(names) >= cfg.min_stocks:
+        block = None if resid is None else resid[:, names]
+        fit = fit_day(window[:, names], [state.tickers[j] for j in names], cfg, block)
+    if fit is None:
+        legs[:] = 0.0
+        hedges[:] = 0.0
+        state.positions = pos
+        return StepOutput(weights, s_out, k_out, 0, 0)
+
+    col = {t: i for i, t in enumerate(state.tickers)}
+    ix = np.array([col[t] for t in fit.tickers])
+    can_open = fit.valid & (fit.kappa > cfg.min_kappa)
+    p = next_positions(prev[ix], fit.s, can_open, cfg)
+    pos[ix] = p
+    size = cfg.leverage / len(ix)
+    if cfg.hedge_mode == "daily":
+        stock_leg = size * p
+        exposure = fit.betas @ stock_leg  # (k,) factor exposure of the stock legs
+        weights[ix] = stock_leg - fit.q @ exposure
+    else:
+        changed = np.flatnonzero(p != prev[ix])
+        gone = np.flatnonzero((prev != 0) & (pos == 0))
+        legs[gone] = 0.0
+        hedges[gone] = 0.0
+        for c in changed:
+            j = ix[c]
+            legs[j] = size * p[c]
+            hedges[j] = 0.0
+            if p[c] != 0:
+                hedges[j, ix] = -fit.q @ (fit.betas[:, c] * legs[j])
+        w = legs + hedges.sum(axis=0)
+        weights[ix] = w[ix]  # hedge legs in names no longer eligible are dropped
+    s_out[ix] = fit.s
+    k_out[ix] = fit.kappa
+    state.positions = pos
+    return StepOutput(weights, s_out, k_out, int(fit.betas.shape[0]), len(ix))
+
+
+def _prepare(
+    returns: pd.DataFrame,
+    eligible: pd.DataFrame | None,
+    cfg: PCAConfig,
+    volume: pd.DataFrame | None,
+) -> tuple[pd.DataFrame, np.ndarray, np.ndarray, np.ndarray | None]:
+    """Returns, their array, the eligibility array (including a complete
+    ``corr_window`` of returns) and the volume-adjusted returns, if used."""
+    rets = returns.astype(float)
+    adjusted: np.ndarray | None = None
+    if cfg.volume_adjusted:
+        if volume is None:
+            raise ValueError("volume_adjusted=True needs volume")
+        mult = volume_multiplier(
+            volume.reindex(index=rets.index, columns=rets.columns), cfg.volume_window
+        )
+        adjusted = (rets * mult).to_numpy()
+    if eligible is None:
+        elig = pd.DataFrame(True, index=rets.index, columns=rets.columns)
+    else:
+        elig = eligible.reindex(index=rets.index, columns=rets.columns).fillna(False).astype(bool)
+    complete = rets.notna().astype(int).rolling(cfg.corr_window).sum() == cfg.corr_window
+    return rets, rets.to_numpy(), (elig & complete).to_numpy(), adjusted
 
 
 def pca_residual_signals(
@@ -237,40 +437,30 @@ def pca_residual_signals(
     start: str | pd.Timestamp | None = None,
     end: str | pd.Timestamp | None = None,
     volume: pd.DataFrame | None = None,
+    state: PCAState | None = None,
 ) -> PCASignals:
-    """Run the strategy day by day from ``start`` (positions start flat).
+    """Run the strategy day by day from ``start``.
 
     ``eligible`` is a point-in-time boolean mask (index membership, liquidity, ...)
     aligned with ``returns``; a stock is also required to have a complete
     ``corr_window`` of returns. A stock that stops being eligible is closed.
     ``volume`` (share volume or a proxy) is required when ``volume_adjusted``.
+    Positions start flat unless ``state`` (over the same columns) is given; it
+    is advanced in place.
     """
     cfg = config or PCAConfig()
-    rets = returns.astype(float)
-    RA: np.ndarray | None = None
-    if cfg.volume_adjusted:
-        if volume is None:
-            raise ValueError("volume_adjusted=True needs volume")
-        mult = volume_multiplier(
-            volume.reindex(index=rets.index, columns=rets.columns), cfg.volume_window
-        )
-        RA = (rets * mult).to_numpy()
-    if eligible is None:
-        elig = pd.DataFrame(True, index=rets.index, columns=rets.columns)
-    else:
-        elig = eligible.reindex(index=rets.index, columns=rets.columns).fillna(False).astype(bool)
-    complete = rets.notna().astype(int).rolling(cfg.corr_window).sum() == cfg.corr_window
-    elig = elig & complete
+    rets, R, E, RA = _prepare(returns, eligible, cfg, volume)
+    cols = list(rets.columns)
+    if state is None:
+        state = PCAState.flat(cols)
+    elif state.tickers != cols:
+        raise ValueError("state.tickers must match the return columns")
 
     idx = rets.index
     first = cfg.corr_window - 1
     lo = max(first, idx.searchsorted(pd.Timestamp(start)) if start is not None else first)
     hi = idx.searchsorted(pd.Timestamp(end), side="right") if end is not None else len(idx)
     dates = idx[lo:hi]
-    cols = list(rets.columns)
-    col_pos = {c: i for i, c in enumerate(cols)}
-    R = rets.to_numpy()
-    E = elig.to_numpy()
     shape = (len(dates), len(cols))
     s_out = np.full(shape, np.nan)
     k_out = np.full(shape, np.nan)
@@ -279,50 +469,15 @@ def pca_residual_signals(
     n_fac = np.zeros(len(dates), dtype=int)
     n_el = np.zeros(len(dates), dtype=int)
 
-    prev = np.zeros(len(cols))
-    legs = np.zeros(len(cols))  # entry mode: frozen stock-leg dollars per position
-    hedges = np.zeros((len(cols), len(cols)))  # entry mode: row i = hedge of position i
     for row, i in enumerate(range(lo, hi)):
-        names = np.flatnonzero(E[i])
-        pos = np.zeros(len(cols))  # anything not refitted today is closed
-        fit = None
-        if len(names) >= cfg.min_stocks:
-            resid = None if RA is None else RA[i - cfg.resid_window + 1 : i + 1, names]
-            fit = fit_day(
-                R[i - cfg.corr_window + 1 : i + 1, names], [cols[j] for j in names], cfg, resid
-            )
-        if fit is not None:
-            ix = np.array([col_pos[t] for t in fit.tickers])
-            can_open = fit.valid & (fit.kappa > cfg.min_kappa)
-            p = next_positions(prev[ix], fit.s, can_open, cfg)
-            pos[ix] = p
-            size = cfg.leverage / len(ix)
-            if cfg.hedge_mode == "daily":
-                stock_leg = size * p
-                exposure = fit.betas @ stock_leg  # (k,) factor exposure of the stock legs
-                w_out[row, ix] = stock_leg - fit.q @ exposure
-            else:
-                changed = np.flatnonzero(p != prev[ix])
-                gone = np.flatnonzero((prev != 0) & (pos == 0))
-                legs[gone] = 0.0
-                hedges[gone] = 0.0
-                for c in changed:
-                    j = ix[c]
-                    legs[j] = size * p[c]
-                    hedges[j] = 0.0
-                    if p[c] != 0:
-                        hedges[j, ix] = -fit.q @ (fit.betas[:, c] * legs[j])
-                w = legs + hedges.sum(axis=0)
-                w_out[row, ix] = w[ix]  # hedge legs in names no longer eligible are dropped
-            s_out[row, ix] = fit.s
-            k_out[row, ix] = fit.kappa
-            n_fac[row] = fit.betas.shape[0]
-            n_el[row] = len(ix)
-        else:
-            legs[:] = 0.0
-            hedges[:] = 0.0
-        p_out[row] = pos
-        prev = pos
+        resid = None if RA is None else RA[i - cfg.resid_window + 1 : i + 1]
+        out = pca_step(state, R[i - cfg.corr_window + 1 : i + 1], E[i], cfg, resid)
+        w_out[row] = out.weights
+        s_out[row] = out.s
+        k_out[row] = out.kappa
+        p_out[row] = state.positions
+        n_fac[row] = out.n_factors
+        n_el[row] = out.n_eligible
 
     def frame(a: np.ndarray) -> pd.DataFrame:
         return pd.DataFrame(a, index=dates, columns=cols)
@@ -338,6 +493,58 @@ def pca_residual_signals(
         n_long=(positions > 0).sum(axis=1),
         n_short=(positions < 0).sum(axis=1),
     )
+
+
+@dataclass(frozen=True)
+class LiveDecision:
+    """One live decision at the close of ``date``; Series hold non-zero entries only."""
+
+    date: pd.Timestamp
+    weights: pd.Series
+    positions: pd.Series
+    s_score: pd.Series  # every fitted stock
+    n_factors: int
+    n_eligible: int
+
+
+def pca_live_decision(
+    returns: pd.DataFrame,
+    eligible: pd.DataFrame | None = None,
+    config: PCAConfig | None = None,
+    state: PCAState | None = None,
+    volume: pd.DataFrame | None = None,
+) -> tuple[PCAState, LiveDecision]:
+    """Decide at the last close in ``returns``, continuing from ``state``.
+
+    This is the backtest's own step (:func:`pca_step`) applied to one day, so
+    with the same inputs it gives the same weights. ``returns`` needs at least
+    ``corr_window`` rows; a longer history changes nothing. The state is
+    re-indexed to the columns of ``returns``, advanced and returned.
+    """
+    cfg = config or PCAConfig()
+    if len(returns) < cfg.corr_window:
+        raise ValueError(f"need at least {cfg.corr_window} days of returns")
+    rets, R, E, RA = _prepare(returns, eligible, cfg, volume)
+    cols = list(rets.columns)
+    st = PCAState.flat(cols) if state is None else state.reindex(cols)
+    i = len(rets) - 1
+    resid = None if RA is None else RA[i - cfg.resid_window + 1 : i + 1]
+    out = pca_step(st, R[i - cfg.corr_window + 1 : i + 1], E[i], cfg, resid)
+
+    def nonzero(a: np.ndarray) -> pd.Series:
+        ser = pd.Series(a, index=cols)
+        return ser[ser != 0]
+
+    s = pd.Series(out.s, index=cols)
+    decision = LiveDecision(
+        date=pd.Timestamp(rets.index[-1]),
+        weights=nonzero(out.weights),
+        positions=nonzero(st.positions),
+        s_score=s[s.notna()],
+        n_factors=out.n_factors,
+        n_eligible=out.n_eligible,
+    )
+    return st, decision
 
 
 def liquidity_mask(
