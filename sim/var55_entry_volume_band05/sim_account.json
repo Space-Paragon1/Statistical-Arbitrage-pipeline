@@ -1,6 +1,6 @@
 {
  "broker": {
-  "cash": 942956.9715812743,
+  "cash": 949578.2240398979,
   "fee_bps": 5.0,
   "fills": [
    {
@@ -2186,18 +2186,306 @@
     "quantity": -7.0,
     "ticker": "TPL",
     "timestamp": "2026-12-15T00:00:00"
+   },
+   {
+    "commission": 0.7691250228881836,
+    "fill_price": 102.55000305175781,
+    "quantity": -15.0,
+    "ticker": "ABT",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 1.0340400352478027,
+    "fill_price": 98.4800033569336,
+    "quantity": -21.0,
+    "ticker": "ACGL",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.7284600219726562,
+    "fill_price": 121.41000366210938,
+    "quantity": -12.0,
+    "ticker": "AEP",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.5667199935913086,
+    "fill_price": 161.9199981689453,
+    "quantity": 7.0,
+    "ticker": "ATO",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.905484962463379,
+    "fill_price": 44.16999816894531,
+    "quantity": 41.0,
+    "ticker": "BAC",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.765,
+    "fill_price": 90.0,
+    "quantity": -17.0,
+    "ticker": "BBY",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.135,
+    "fill_price": 90.0,
+    "quantity": -3.0,
+    "ticker": "BBY",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.8376549682617188,
+    "fill_price": 128.8699951171875,
+    "quantity": -13.0,
+    "ticker": "CBRE",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.9407199630737305,
+    "fill_price": 171.0399932861328,
+    "quantity": -11.0,
+    "ticker": "CHTR",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.9676700134277344,
+    "fill_price": 87.97000122070312,
+    "quantity": -22.0,
+    "ticker": "COIN",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 1.4171450386047364,
+    "fill_price": 123.2300033569336,
+    "quantity": 23.0,
+    "ticker": "COP",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 1.0864800109863282,
+    "fill_price": 120.72000122070312,
+    "quantity": 18.0,
+    "ticker": "CSCO",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 1.3072000122070313,
+    "fill_price": 261.44000244140625,
+    "quantity": 10.0,
+    "ticker": "DGX",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.558,
+    "fill_price": 124.0,
+    "quantity": 9.0,
+    "ticker": "DUK",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.8173999786376953,
+    "fill_price": 163.47999572753906,
+    "quantity": -10.0,
+    "ticker": "EFX",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.6885,
+    "fill_price": 81.0,
+    "quantity": -17.0,
+    "ticker": "EXE",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.8178500366210938,
+    "fill_price": 163.57000732421875,
+    "quantity": 10.0,
+    "ticker": "FANG",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.24535501098632814,
+    "fill_price": 163.57000732421875,
+    "quantity": 3.0,
+    "ticker": "FANG",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.995,
+    "fill_price": 99.5,
+    "quantity": -20.0,
+    "ticker": "GDDY",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.9516599807739258,
+    "fill_price": 211.47999572753906,
+    "quantity": 9.0,
+    "ticker": "GNRC",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.8719750213623048,
+    "fill_price": 348.7900085449219,
+    "quantity": 5.0,
+    "ticker": "HLT",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.819875,
+    "fill_price": 234.25,
+    "quantity": 7.0,
+    "ticker": "HWM",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 1.045280029296875,
+    "fill_price": 65.33000183105469,
+    "quantity": -32.0,
+    "ticker": "KR",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.03266500091552734,
+    "fill_price": 65.33000183105469,
+    "quantity": -1.0,
+    "ticker": "KR",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.8026950073242187,
+    "fill_price": 1605.3900146484375,
+    "quantity": -1.0,
+    "ticker": "MTD",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 1.3696249389648438,
+    "fill_price": 547.8499755859375,
+    "quantity": -5.0,
+    "ticker": "NOC",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.9405,
+    "fill_price": 85.5,
+    "quantity": 22.0,
+    "ticker": "OMC",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.12825,
+    "fill_price": 85.5,
+    "quantity": 3.0,
+    "ticker": "OMC",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.785475025177002,
+    "fill_price": 104.7300033569336,
+    "quantity": -15.0,
+    "ticker": "PAYX",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 1.010175018310547,
+    "fill_price": 134.69000244140625,
+    "quantity": -15.0,
+    "ticker": "PEP",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.9965599975585938,
+    "fill_price": 124.56999969482422,
+    "quantity": -16.0,
+    "ticker": "PLD",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.5615750026702881,
+    "fill_price": 32.09000015258789,
+    "quantity": 35.0,
+    "ticker": "PPL",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 1.007189968109131,
+    "fill_price": 106.0199966430664,
+    "quantity": -19.0,
+    "ticker": "Q",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.053009998321533205,
+    "fill_price": 106.0199966430664,
+    "quantity": -1.0,
+    "ticker": "Q",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.9041999816894531,
+    "fill_price": 150.6999969482422,
+    "quantity": -12.0,
+    "ticker": "QCOM",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.15069999694824218,
+    "fill_price": 150.6999969482422,
+    "quantity": -2.0,
+    "ticker": "QCOM",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.6210600128173829,
+    "fill_price": 207.02000427246094,
+    "quantity": 6.0,
+    "ticker": "STLD",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.5645000076293946,
+    "fill_price": 112.9000015258789,
+    "quantity": 10.0,
+    "ticker": "VLTO",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.5804499816894532,
+    "fill_price": 232.17999267578125,
+    "quantity": 5.0,
+    "ticker": "WM",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 0.830875,
+    "fill_price": 72.25,
+    "quantity": -23.0,
+    "ticker": "WRB",
+    "timestamp": "2026-12-16T00:00:00"
+   },
+   {
+    "commission": 1.396309959411621,
+    "fill_price": 146.97999572753906,
+    "quantity": 19.0,
+    "ticker": "XOM",
+    "timestamp": "2026-12-16T00:00:00"
    }
   ],
   "initial_capital": 1000000.0,
   "positions": {
    "AAPL": -1.0,
    "ABBV": 9.0,
-   "ACGL": 22.0,
+   "ABT": -15.0,
+   "ACGL": 1.0,
    "ADBE": 9.0,
    "ADI": 5.0,
    "ADSK": 8.0,
    "AEE": 18.0,
-   "AEP": 14.0,
+   "AEP": 2.0,
    "AIG": 29.0,
    "AIZ": -1.0,
    "AKAM": -4.0,
@@ -2210,17 +2498,19 @@
    "AON": -7.0,
    "APA": 8.0,
    "APH": 24.0,
+   "ATO": 7.0,
    "AVY": 10.0,
    "AWK": -12.0,
    "AXON": -6.0,
    "BA": 9.0,
-   "BAC": -43.0,
-   "BBY": 17.0,
+   "BAC": -2.0,
+   "BBY": -3.0,
    "BF-B": 72.0,
    "BG": -19.0,
    "BIIB": 5.0,
    "CAH": 6.0,
    "CARR": -2.0,
+   "CBRE": -13.0,
    "CCI": -14.0,
    "CCL": 56.0,
    "CDNS": 6.0,
@@ -2228,60 +2518,64 @@
    "CF": -18.0,
    "CFG": 33.0,
    "CHD": 22.0,
-   "CHTR": -1.0,
+   "CHTR": -12.0,
    "CI": 10.0,
    "CLX": -15.0,
    "CMCSA": -75.0,
    "CME": 3.0,
    "CMG": 2.0,
    "COHR": -9.0,
+   "COIN": -22.0,
+   "COP": 23.0,
    "COST": 2.0,
    "CPRT": -56.0,
    "CPT": 11.0,
    "CRH": -24.0,
    "CRM": 11.0,
    "CRWD": 7.0,
-   "CSCO": -23.0,
+   "CSCO": -5.0,
    "CVS": 2.0,
    "CVX": 5.0,
    "DAL": 20.0,
    "DDOG": 11.0,
    "DECK": 27.0,
-   "DGX": -10.0,
    "DIS": 2.0,
    "DOV": -1.0,
+   "DUK": 9.0,
    "DVN": -41.0,
    "DXCM": -25.0,
    "ECHO": -21.0,
+   "EFX": -10.0,
    "EMR": 11.0,
    "EOG": 15.0,
    "ERIE": -8.0,
    "ESS": 4.0,
    "EVRG": 26.0,
-   "EXE": 23.0,
+   "EXE": 6.0,
    "EXPD": -9.0,
    "F": -18.0,
-   "FANG": -10.0,
+   "FANG": 3.0,
    "FAST": 33.0,
    "FITB": 41.0,
    "FOX": -27.0,
    "FTNT": -3.0,
    "GD": -6.0,
-   "GDDY": 21.0,
+   "GDDY": 1.0,
    "GE": -6.0,
    "GEN": -12.0,
    "GILD": 13.0,
    "GLW": 16.0,
-   "GNRC": -10.0,
+   "GNRC": -1.0,
    "HAL": 14.0,
    "HBAN": -13.0,
+   "HLT": 5.0,
    "HOOD": -34.0,
    "HPE": 40.0,
    "HPQ": -80.0,
    "HST": 87.0,
    "HSY": -11.0,
    "HUBB": 3.0,
-   "HWM": -10.0,
+   "HWM": -3.0,
    "IBKR": -28.0,
    "IBM": -8.0,
    "IEX": 8.0,
@@ -2298,7 +2592,7 @@
    "KIM": 101.0,
    "KKR": 23.0,
    "KLAC": 12.0,
-   "KR": 32.0,
+   "KR": -1.0,
    "LEN": 23.0,
    "LH": -5.0,
    "LLY": 1.0,
@@ -2319,9 +2613,9 @@
    "MRVL": -1.0,
    "MSFT": 4.0,
    "MSI": -1.0,
-   "MTD": 1.0,
    "NCLH": 92.0,
    "NKE": 57.0,
+   "NOC": -5.0,
    "NOW": 25.0,
    "NRG": -24.0,
    "NTAP": -2.0,
@@ -2330,21 +2624,25 @@
    "NVDA": 13.0,
    "O": -27.0,
    "OKE": -17.0,
-   "OMC": -22.0,
+   "OMC": 3.0,
    "ON": 27.0,
    "PANW": -1.0,
+   "PAYX": -15.0,
    "PCAR": -22.0,
    "PCG": -143.0,
+   "PEP": -15.0,
    "PFE": 68.0,
    "PFG": -21.0,
    "PKG": 8.0,
+   "PLD": -16.0,
    "PNR": -32.0,
    "PNW": 22.0,
    "PODD": 1.0,
    "PPG": -3.0,
+   "PPL": 35.0,
    "PTC": 11.0,
-   "Q": 19.0,
-   "QCOM": 12.0,
+   "Q": -1.0,
+   "QCOM": -2.0,
    "RCL": 5.0,
    "REG": 8.0,
    "RF": 69.0,
@@ -2359,7 +2657,7 @@
    "SLB": 3.0,
    "SNPS": 5.0,
    "STE": 9.0,
-   "STLD": -9.0,
+   "STLD": -3.0,
    "TAP": -2.0,
    "TEL": 8.0,
    "TER": 8.0,
@@ -2381,6 +2679,7 @@
    "UNH": -5.0,
    "UPS": -3.0,
    "USB": 36.0,
+   "VLTO": 10.0,
    "VRSN": 1.0,
    "VRTX": -1.0,
    "VST": -16.0,
@@ -2388,182 +2687,268 @@
    "VZ": -39.0,
    "WDAY": -1.0,
    "WELL": 2.0,
+   "WM": 5.0,
    "WMB": -25.0,
    "WMT": 17.0,
-   "WRB": 31.0,
+   "WRB": 8.0,
    "WSM": -2.0,
    "WTW": -6.0,
    "WY": -89.0,
+   "XOM": 19.0,
    "YUM": 1.0,
    "ZBH": -18.0
   },
   "slippage_bps": 0.0
  },
  "pending": {
-  "sarb-20261215-ABT-open": {
-   "quantity": -15.0,
-   "ticker": "ABT"
+  "sarb-20261216-ABBV-reduce": {
+   "quantity": -4.0,
+   "ticker": "ABBV"
   },
-  "sarb-20261215-ACGL-reduce": {
-   "quantity": -21.0,
-   "ticker": "ACGL"
+  "sarb-20261216-ADBE-reduce": {
+   "quantity": -8.0,
+   "ticker": "ADBE"
   },
-  "sarb-20261215-AEP-reduce": {
-   "quantity": -12.0,
+  "sarb-20261216-AEP-increase": {
+   "quantity": 14.0,
    "ticker": "AEP"
   },
-  "sarb-20261215-ATO-open": {
-   "quantity": 7.0,
+  "sarb-20261216-AIG-reduce": {
+   "quantity": -27.0,
+   "ticker": "AIG"
+  },
+  "sarb-20261216-ATO-increase": {
+   "quantity": 10.0,
    "ticker": "ATO"
   },
-  "sarb-20261215-BAC-reduce": {
-   "quantity": 41.0,
-   "ticker": "BAC"
+  "sarb-20261216-AZO-open": {
+   "quantity": 1.0,
+   "ticker": "AZO"
   },
-  "sarb-20261215-BBY-flip-close": {
-   "quantity": -17.0,
-   "ticker": "BBY"
+  "sarb-20261216-BSX-open": {
+   "quantity": -41.0,
+   "ticker": "BSX"
   },
-  "sarb-20261215-BBY-flip-open": {
-   "quantity": -3.0,
-   "ticker": "BBY"
+  "sarb-20261216-CF-flip-close": {
+   "quantity": 18.0,
+   "ticker": "CF"
   },
-  "sarb-20261215-CBRE-open": {
-   "quantity": -13.0,
-   "ticker": "CBRE"
+  "sarb-20261216-CF-flip-open": {
+   "quantity": 7.0,
+   "ticker": "CF"
   },
-  "sarb-20261215-CHTR-increase": {
-   "quantity": -11.0,
-   "ticker": "CHTR"
+  "sarb-20261216-CFG-flip-close": {
+   "quantity": -33.0,
+   "ticker": "CFG"
   },
-  "sarb-20261215-COIN-open": {
+  "sarb-20261216-CFG-flip-open": {
+   "quantity": -2.0,
+   "ticker": "CFG"
+  },
+  "sarb-20261216-CHD-flip-close": {
    "quantity": -22.0,
+   "ticker": "CHD"
+  },
+  "sarb-20261216-CHD-flip-open": {
+   "quantity": -2.0,
+   "ticker": "CHD"
+  },
+  "sarb-20261216-COHR-reduce": {
+   "quantity": 8.0,
+   "ticker": "COHR"
+  },
+  "sarb-20261216-COIN-reduce": {
+   "quantity": 21.0,
    "ticker": "COIN"
   },
-  "sarb-20261215-COP-open": {
-   "quantity": 23.0,
-   "ticker": "COP"
+  "sarb-20261216-CRH-reduce": {
+   "quantity": 20.0,
+   "ticker": "CRH"
   },
-  "sarb-20261215-CSCO-reduce": {
-   "quantity": 18.0,
-   "ticker": "CSCO"
-  },
-  "sarb-20261215-DGX-close": {
-   "quantity": 10.0,
-   "ticker": "DGX"
-  },
-  "sarb-20261215-DUK-open": {
-   "quantity": 9.0,
-   "ticker": "DUK"
-  },
-  "sarb-20261215-EFX-open": {
-   "quantity": -10.0,
-   "ticker": "EFX"
-  },
-  "sarb-20261215-EXE-reduce": {
-   "quantity": -17.0,
-   "ticker": "EXE"
-  },
-  "sarb-20261215-FANG-flip-close": {
-   "quantity": 10.0,
-   "ticker": "FANG"
-  },
-  "sarb-20261215-FANG-flip-open": {
-   "quantity": 3.0,
-   "ticker": "FANG"
-  },
-  "sarb-20261215-GDDY-reduce": {
-   "quantity": -20.0,
-   "ticker": "GDDY"
-  },
-  "sarb-20261215-GNRC-reduce": {
-   "quantity": 9.0,
-   "ticker": "GNRC"
-  },
-  "sarb-20261215-HLT-open": {
-   "quantity": 5.0,
-   "ticker": "HLT"
-  },
-  "sarb-20261215-HWM-reduce": {
-   "quantity": 7.0,
-   "ticker": "HWM"
-  },
-  "sarb-20261215-KR-flip-close": {
-   "quantity": -32.0,
-   "ticker": "KR"
-  },
-  "sarb-20261215-KR-flip-open": {
-   "quantity": -1.0,
-   "ticker": "KR"
-  },
-  "sarb-20261215-MTD-close": {
-   "quantity": -1.0,
-   "ticker": "MTD"
-  },
-  "sarb-20261215-NOC-open": {
-   "quantity": -5.0,
-   "ticker": "NOC"
-  },
-  "sarb-20261215-OMC-flip-close": {
+  "sarb-20261216-ED-open": {
    "quantity": 22.0,
-   "ticker": "OMC"
+   "ticker": "ED"
   },
-  "sarb-20261215-OMC-flip-open": {
-   "quantity": 3.0,
-   "ticker": "OMC"
+  "sarb-20261216-EXPD-reduce": {
+   "quantity": 8.0,
+   "ticker": "EXPD"
   },
-  "sarb-20261215-PAYX-open": {
-   "quantity": -15.0,
-   "ticker": "PAYX"
+  "sarb-20261216-FAST-flip-close": {
+   "quantity": -33.0,
+   "ticker": "FAST"
   },
-  "sarb-20261215-PEP-open": {
-   "quantity": -15.0,
-   "ticker": "PEP"
+  "sarb-20261216-FAST-flip-open": {
+   "quantity": -9.0,
+   "ticker": "FAST"
   },
-  "sarb-20261215-PLD-open": {
-   "quantity": -16.0,
-   "ticker": "PLD"
+  "sarb-20261216-FDS-open": {
+   "quantity": -6.0,
+   "ticker": "FDS"
   },
-  "sarb-20261215-PPL-open": {
-   "quantity": 35.0,
-   "ticker": "PPL"
+  "sarb-20261216-FICO-open": {
+   "quantity": -3.0,
+   "ticker": "FICO"
   },
-  "sarb-20261215-Q-flip-close": {
-   "quantity": -19.0,
-   "ticker": "Q"
+  "sarb-20261216-GE-reduce": {
+   "quantity": 4.0,
+   "ticker": "GE"
   },
-  "sarb-20261215-Q-flip-open": {
-   "quantity": -1.0,
-   "ticker": "Q"
+  "sarb-20261216-HAL-flip-close": {
+   "quantity": -14.0,
+   "ticker": "HAL"
   },
-  "sarb-20261215-QCOM-flip-close": {
-   "quantity": -12.0,
-   "ticker": "QCOM"
+  "sarb-20261216-HAL-flip-open": {
+   "quantity": -57.0,
+   "ticker": "HAL"
   },
-  "sarb-20261215-QCOM-flip-open": {
-   "quantity": -2.0,
-   "ticker": "QCOM"
+  "sarb-20261216-HRL-open": {
+   "quantity": 120.0,
+   "ticker": "HRL"
   },
-  "sarb-20261215-STLD-reduce": {
-   "quantity": 6.0,
-   "ticker": "STLD"
-  },
-  "sarb-20261215-VLTO-open": {
+  "sarb-20261216-HSY-reduce": {
    "quantity": 10.0,
-   "ticker": "VLTO"
+   "ticker": "HSY"
   },
-  "sarb-20261215-WM-open": {
+  "sarb-20261216-ITW-flip-close": {
+   "quantity": -7.0,
+   "ticker": "ITW"
+  },
+  "sarb-20261216-ITW-flip-open": {
+   "quantity": -2.0,
+   "ticker": "ITW"
+  },
+  "sarb-20261216-KEY-reduce": {
+   "quantity": -97.0,
+   "ticker": "KEY"
+  },
+  "sarb-20261216-KKR-reduce": {
+   "quantity": -22.0,
+   "ticker": "KKR"
+  },
+  "sarb-20261216-LIN-open": {
    "quantity": 5.0,
+   "ticker": "LIN"
+  },
+  "sarb-20261216-LUV-open": {
+   "quantity": 37.0,
+   "ticker": "LUV"
+  },
+  "sarb-20261216-LVS-reduce": {
+   "quantity": 64.0,
+   "ticker": "LVS"
+  },
+  "sarb-20261216-LYV-reduce": {
+   "quantity": 7.0,
+   "ticker": "LYV"
+  },
+  "sarb-20261216-MMM-open": {
+   "quantity": -15.0,
+   "ticker": "MMM"
+  },
+  "sarb-20261216-MNST-open": {
+   "quantity": -58.0,
+   "ticker": "MNST"
+  },
+  "sarb-20261216-MRNA-open": {
+   "quantity": 9.0,
+   "ticker": "MRNA"
+  },
+  "sarb-20261216-NDSN-open": {
+   "quantity": 4.0,
+   "ticker": "NDSN"
+  },
+  "sarb-20261216-NI-open": {
+   "quantity": 55.0,
+   "ticker": "NI"
+  },
+  "sarb-20261216-NUE-reduce": {
+   "quantity": 5.0,
+   "ticker": "NUE"
+  },
+  "sarb-20261216-PNR-close": {
+   "quantity": 32.0,
+   "ticker": "PNR"
+  },
+  "sarb-20261216-RMD-open": {
+   "quantity": 9.0,
+   "ticker": "RMD"
+  },
+  "sarb-20261216-T-open": {
+   "quantity": -78.0,
+   "ticker": "T"
+  },
+  "sarb-20261216-TFC-open": {
+   "quantity": -49.0,
+   "ticker": "TFC"
+  },
+  "sarb-20261216-TJX-flip-close": {
+   "quantity": -16.0,
+   "ticker": "TJX"
+  },
+  "sarb-20261216-TJX-flip-open": {
+   "quantity": -3.0,
+   "ticker": "TJX"
+  },
+  "sarb-20261216-TXT-flip-close": {
+   "quantity": 3.0,
+   "ticker": "TXT"
+  },
+  "sarb-20261216-TXT-flip-open": {
+   "quantity": 18.0,
+   "ticker": "TXT"
+  },
+  "sarb-20261216-UNH-close": {
+   "quantity": 5.0,
+   "ticker": "UNH"
+  },
+  "sarb-20261216-UNP-open": {
+   "quantity": 8.0,
+   "ticker": "UNP"
+  },
+  "sarb-20261216-USB-reduce": {
+   "quantity": -34.0,
+   "ticker": "USB"
+  },
+  "sarb-20261216-VST-reduce": {
+   "quantity": 15.0,
+   "ticker": "VST"
+  },
+  "sarb-20261216-VTR-flip-close": {
+   "quantity": -5.0,
+   "ticker": "VTR"
+  },
+  "sarb-20261216-VTR-flip-open": {
+   "quantity": -27.0,
+   "ticker": "VTR"
+  },
+  "sarb-20261216-WEC-open": {
+   "quantity": 19.0,
+   "ticker": "WEC"
+  },
+  "sarb-20261216-WM-increase": {
+   "quantity": 9.0,
    "ticker": "WM"
   },
-  "sarb-20261215-WRB-reduce": {
-   "quantity": -23.0,
-   "ticker": "WRB"
+  "sarb-20261216-WSM-flip-close": {
+   "quantity": 2.0,
+   "ticker": "WSM"
   },
-  "sarb-20261215-XOM-open": {
-   "quantity": 19.0,
-   "ticker": "XOM"
+  "sarb-20261216-WSM-flip-open": {
+   "quantity": 9.0,
+   "ticker": "WSM"
+  },
+  "sarb-20261216-ZBH-flip-close": {
+   "quantity": 18.0,
+   "ticker": "ZBH"
+  },
+  "sarb-20261216-ZBH-flip-open": {
+   "quantity": 3.0,
+   "ticker": "ZBH"
+  },
+  "sarb-20261216-ZTS-open": {
+   "quantity": 30.0,
+   "ticker": "ZTS"
   }
  },
- "pending_date": "2026-12-15"
+ "pending_date": "2026-12-16"
 }
