@@ -1,9 +1,9 @@
 # Statistical Arbitrage Research Pipeline
 
 [![CI](https://github.com/Space-Paragon1/Statistical-Arbitrage-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/Space-Paragon1/Statistical-Arbitrage-pipeline/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.10%E2%80%933.13-blue)
-![Typed](https://img.shields.io/badge/typing-mypy-informational)
-![Lint](https://img.shields.io/badge/lint-ruff-informational)
+[![Python](https://img.shields.io/badge/python-3.10%E2%80%933.13-blue)](pyproject.toml)
+[![Typed](https://img.shields.io/badge/typing-mypy-informational)](https://mypy-lang.org/)
+[![Lint](https://img.shields.io/badge/lint-ruff-informational)](https://docs.astral.sh/ruff/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 A statistical-arbitrage research pipeline (pairs trading and PCA residual reversion) built around one question: **does the edge survive honest testing?** It covers everything from point-in-time data to a scheduled paper-trading job that runs the research code unchanged.
