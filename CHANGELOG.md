@@ -6,6 +6,10 @@
 
 * The scheduled paper-trading workflow is on in this repository, with the `sim` broker (roadmap 6.1). The first run decided 2026-12-04: 491 eligible names, 15 factors, 55 long and 55 short, 111 orders on a $1M account. Each trading evening adds one commit to the `paper-trading-state` branch.
 
+### Dashboard
+
+* `app/`: a Streamlit dashboard with three tabs (roadmap 6.4). The pairs tab runs the real walk-forward backtest on simulated prices, the PCA tab reads the study's saved results, and the paper tab reads the `paper-trading-state` branch, with a committed snapshot if GitHub can't be reached. CI tests it from the requirements file the host installs.
+
 ### Changed
 
 * The submission page's pairs table and KO/PEP charts now come from the README's setup (2015–2024, out of sample 2022–2024) and the same `sarb backtest` run, replacing numbers from an older run on 2018–2025 (roadmap 6.2). KO/PEP is −0.49 [−1.61, 0.75] in both places.

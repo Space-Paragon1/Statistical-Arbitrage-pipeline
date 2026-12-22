@@ -40,6 +40,18 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: pytest --cov --cov-report=term --cov-fail-under=85
 
+  dashboard:  # the same requirements file the hosted app installs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: app/requirements.txt
+      - run: pip install -r app/requirements.txt pytest
+      - run: PYTHONPATH=src pytest tests/test_dashboard.py
+
   docker:
     runs-on: ubuntu-latest
     steps:

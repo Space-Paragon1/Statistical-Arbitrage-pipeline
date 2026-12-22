@@ -1,0 +1,7 @@
+# What the hosted dashboard installs. The sarb package itself is imported from src/.
+streamlit>=1.50,<2
+altair>=5,<7
+numpy>=1.24
+pandas>=2.0
+scipy>=1.10
+statsmodels>=0.14

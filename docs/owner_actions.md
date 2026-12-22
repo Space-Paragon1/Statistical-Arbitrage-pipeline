@@ -56,3 +56,14 @@ The release workflow already builds and checks the wheel and sdist for every `v*
 ## 4. Optional: GitHub Pages
 
 To serve the research note and the submission page as web pages: **Settings → Pages → Deploy from a branch → `main` / root**. The submission page is then at `https://<owner>.github.io/Statistical-Arbitrage-pipeline/bridgewater_submission.html`. Only do this if you want the submission page public.
+
+## 5. Host the dashboard
+
+[Streamlit Community Cloud](https://share.streamlit.io) runs `app/streamlit_app.py` from this repository and gives it a public link.
+
+1. Sign in with the GitHub account that owns the repository.
+2. **Create app → Deploy a public app from GitHub**: this repository, branch `main`, main file `app/streamlit_app.py`.
+3. Under **Advanced settings**, choose Python 3.12. No secrets are needed.
+4. Add the link to the README and to the repository's **About** box.
+
+Every push to `main` redeploys it. An app that nobody opens goes to sleep, so open the link a few minutes before showing it to someone.

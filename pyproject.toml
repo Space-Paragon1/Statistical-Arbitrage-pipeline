@@ -97,6 +97,8 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["NPY002"]
 "notebooks/**" = ["E402", "F401"]
+"app/streamlit_app.py" = ["E402"]  # imports follow the sys.path setup the host needs
+"tests/test_dashboard.py" = ["E402", "NPY002"]
 
 [tool.mypy]
 python_version = "3.10"

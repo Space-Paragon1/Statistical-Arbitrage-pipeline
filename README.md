@@ -240,6 +240,19 @@ Optionally, a square-root market-impact term `coef · σ · √(trade$ / ADV)` p
 
 ---
 
+## Dashboard
+
+An interactive version of the results ([`app/`](app/)): run the pairs backtest on simulated prices, move the trading cost in the PCA study, and see the paper account's latest state.
+
+```bash
+pip install -r app/requirements.txt
+streamlit run app/streamlit_app.py
+```
+
+It needs no API keys and doesn't call Yahoo. To host it publicly, see [owner actions](docs/owner_actions.md#5-host-the-dashboard).
+
+---
+
 ## Quickstart
 
 ```bash

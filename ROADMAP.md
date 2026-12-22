@@ -85,6 +85,8 @@ v1.0 shows the live path works on synthetic data. Phase 6 runs it forward in tim
   - [x] Follow-up: the README and the submission page quote the simulated account's 0.99998 correlation without saying it comes from tests on synthetic data, which reads like a live result now that a real simulated account is running. Say so, and list the live universe's fixed index membership (after 2026-08-10) among the README's limitations, as the runbook does.
 - [ ] **6.3 First month of paper trading.** After about 20 runs: the paper account's return against the backtest's prediction for the same targets, the tracking error, and anything that went wrong (blocked runs, failed downloads, late schedules). A section in the research note and the README, and release v1.1.0. This needs calendar time, not code.
   On the way: a read-only health check of the first five scheduled runs is set for 2026-12-12 (schedule kept, fills settled, positions match targets, no new tickers missing). Anything it finds is fixed before the review.
+- [~] **6.4 Live dashboard.** A small Streamlit app (`app/`) that anyone can open in a browser, for demonstrating the project without a local setup. Three tabs: the pairs backtest run live on simulated prices with adjustable parameters; the PCA study's saved results with a cost slider; and the paper account, read from the `paper-trading-state` branch. No market prices are redistributed, and no tab depends on Yahoo. Tested in CI from the same requirements file the host installs.
+  `[~]` Built and tested; hosting it on Streamlit Community Cloud needs the owner's account ([owner actions](docs/owner_actions.md)).
 
 ---
 
