@@ -59,6 +59,8 @@ To serve the research note and the submission page as web pages: **Settings → 
 
 ## 5. Host the dashboard
 
+Done on 2026-12-21: [live dashboard](https://statistical-arbitrage-pipeline-k6cxnquzk7zsbztl7dd8cy.streamlit.app/). The steps, for a redeploy or a fork:
+
 [Streamlit Community Cloud](https://share.streamlit.io) runs `app/streamlit_app.py` from this repository and gives it a public link.
 
 1. Sign in with the GitHub account that owns the repository.

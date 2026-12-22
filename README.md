@@ -4,11 +4,14 @@
 [![Python](https://img.shields.io/badge/python-3.10%E2%80%933.13-blue)](pyproject.toml)
 [![Typed](https://img.shields.io/badge/typing-mypy-informational)](https://mypy-lang.org/)
 [![Lint](https://img.shields.io/badge/lint-ruff-informational)](https://docs.astral.sh/ruff/)
+[![Live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://statistical-arbitrage-pipeline-k6cxnquzk7zsbztl7dd8cy.streamlit.app/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 A statistical-arbitrage research pipeline (pairs trading and PCA residual reversion) built around one question: **does the edge survive honest testing?** It covers everything from point-in-time data to a scheduled paper-trading job that runs the research code unchanged.
 
 Most stat-arb backtests answer a different question: can I find a strategy and parameters that looked good? This pipeline is built so that it can tell you **not** to trade. Every number below is out of sample, each claim about rigor is enforced by a named test, and the one attempt to rescue a strategy was pre-registered before it was run.
+
+**[Try the live dashboard](https://statistical-arbitrage-pipeline-k6cxnquzk7zsbztl7dd8cy.streamlit.app/)**: run a backtest in your browser, nothing to install.
 
 ## Findings at a glance
 
@@ -242,14 +245,14 @@ Optionally, a square-root market-impact term `coef · σ · √(trade$ / ADV)` p
 
 ## Dashboard
 
-An interactive version of the results ([`app/`](app/)): run the pairs backtest on simulated prices, move the trading cost in the PCA study, and see the paper account's latest state.
+**[Open the live dashboard](https://statistical-arbitrage-pipeline-k6cxnquzk7zsbztl7dd8cy.streamlit.app/)**, an interactive version of the results ([`app/`](app/)): run the pairs backtest on simulated prices, move the trading cost in the PCA study, and see the paper account's latest state. If it has gone to sleep, it takes a moment to wake up. To run it locally:
 
 ```bash
 pip install -r app/requirements.txt
 streamlit run app/streamlit_app.py
 ```
 
-It needs no API keys and doesn't call Yahoo. To host it publicly, see [owner actions](docs/owner_actions.md#5-host-the-dashboard).
+It needs no API keys and doesn't call Yahoo. To host your own copy, see [owner actions](docs/owner_actions.md#5-host-the-dashboard).
 
 ---
 

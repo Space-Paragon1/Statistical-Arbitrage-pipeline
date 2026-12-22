@@ -8,7 +8,7 @@
 
 ### Dashboard
 
-* `app/`: a Streamlit dashboard with three tabs (roadmap 6.4). The pairs tab runs the real walk-forward backtest on simulated prices, the PCA tab reads the study's saved results, and the paper tab reads the `paper-trading-state` branch, with a committed snapshot if GitHub can't be reached. CI tests it from the requirements file the host installs.
+* `app/`: a Streamlit dashboard with three tabs (roadmap 6.4). The pairs tab runs the real walk-forward backtest on simulated prices, the PCA tab reads the study's saved results, and the paper tab reads the `paper-trading-state` branch, with a committed snapshot if GitHub can't be reached. CI tests it from the requirements file the host installs. It is [live on Streamlit Community Cloud](https://statistical-arbitrage-pipeline-k6cxnquzk7zsbztl7dd8cy.streamlit.app/).
 
 ### Changed
 
